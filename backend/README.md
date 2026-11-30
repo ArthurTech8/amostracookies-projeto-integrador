@@ -126,7 +126,7 @@ npm run dev
 
 Acesse `http://localhost:5173` e entre com o **código da empresa**, o usuário e a senha de um admin ou colaborador. O super admin não entra pelo frontend: ele usa o Swagger para criar empresas.
 
-O que já usa a API: login e **Produtos e estoque** (cadastro, edição, desativação e entrada de estoque). **Vendas** e **Despesas** ainda ficam no navegador. Até Vendas migrar, uma venda baixa o estoque só na tela, e ao recarregar a página volta o valor do banco.
+O que já usa a API: login, **Produtos e estoque** (cadastro, edição, desativação e entrada de estoque) e **Despesas** (`GET/POST /api/expenses`, `GET/PATCH/DELETE /api/expenses/:id`; só admin altera e exclui). **Vendas** ainda fica no navegador. Até Vendas migrar, uma venda baixa o estoque só na tela, e ao recarregar a página volta o valor do banco.
 
 A API de vendas já existe (`GET/POST /api/sales`, `GET/DELETE /api/sales/:id`, veja no Swagger), mas a tela de Vendas ainda não a usa.
 
