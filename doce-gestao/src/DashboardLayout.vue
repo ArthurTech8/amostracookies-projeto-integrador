@@ -25,6 +25,7 @@ const router = useRouter()
 onMounted(() => {
   void store.loadProducts()
   void store.loadExpenses()
+  void store.loadSales()
 })
 
 /** Ao sair, limpa os dados para não mostrar a empresa anterior no próximo login. */
@@ -32,6 +33,7 @@ function logout() {
   auth.logout()
   store.resetProducts()
   store.resetExpenses()
+  store.resetSales()
   void router.replace({ name: 'login' })
 }
 const pageTitle = computed(() => ({

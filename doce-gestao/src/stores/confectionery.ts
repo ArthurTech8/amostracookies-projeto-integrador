@@ -1,50 +1,24 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { expensesService } from '../services/expenses.service'
 import { errorMessage } from '../services/http'
 import { productsService } from '../services/products.service'
-import type { Expense, ExpenseInput, Product, ProductInput, Sale, SaleItem } from '../types'
-import { makeId, todayISO } from '../utils/format'
-
-const STORAGE_KEY = 'doce-gestao-v1'
-
-/**
- * Vendas ainda ficam no navegador até migrarem para a API.
- * Produtos e despesas já vêm da API e não são mais salvos aqui.
- */
-interface StoredData {
-  sales: Sale[]
-}
+import { salesService } from '../services/sales.service'
+import type { Expense, ExpenseInput, Product, ProductInput, Sale, SaleInput } from '../types'
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-function loadData(): StoredData {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<StoredData>
-      return { sales: parsed.sales ?? [] }
-    }
-  } catch {
-    console.warn('Não foi possível carregar os dados salvos. Será usado o cadastro inicial.')
-  }
-  return { sales: [] }
-}
-
+/** Produtos, despesas e vendas da empresa logada. Tudo vem da API. */
 export const useConfectioneryStore = defineStore('confectionery', () => {
-  const loaded = loadData()
   const products = ref<Product[]>([])
   const productsStatus = ref<LoadStatus>('idle')
   const productsError = ref<string | null>(null)
   const expenses = ref<Expense[]>([])
   const expensesStatus = ref<LoadStatus>('idle')
   const expensesError = ref<string | null>(null)
-  const sales = ref<Sale[]>(loaded.sales)
-
-  watch(sales, () => {
-    const data: StoredData = { sales: sales.value }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-  }, { deep: true })
+  const sales = ref<Sale[]>([])
+  const salesStatus = ref<LoadStatus>('idle')
+  const salesError = ref<string | null>(null)
 
   const activeProducts = computed(() => products.value.filter(product => product.active))
   const fixedExpenses = computed(() => expenses.value.filter(expense => expense.recurring).reduce((sum, item) => sum + item.amount, 0))
@@ -116,43 +90,46 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
     expenses.value = expenses.value.filter(expense => expense.id !== id)
   }
 
-  function registerSale(items: SaleItem[], discount: number, paymentMethod: string, date = todayISO()) {
-    if (!items.length) throw new Error('Adicione pelo menos um produto à venda.')
-    for (const item of items) {
-      const product = products.value.find(product => product.id === item.productId)
-      if (!product || product.stock < item.quantity) throw new Error(`Estoque insuficiente para ${item.productName}.`)
+  async function loadSales() {
+    salesStatus.value = 'loading'
+    salesError.value = null
+    try {
+      sales.value = await salesService.list()
+      salesStatus.value = 'ready'
+    } catch (error) {
+      salesError.value = errorMessage(error)
+      salesStatus.value = 'error'
     }
-    for (const item of items) {
-      const product = products.value.find(product => product.id === item.productId)
-      if (product) product.stock -= item.quantity
-    }
-    const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
-    const sale: Sale = {
-      id: makeId(),
-      date,
-      items: items.map(item => ({ ...item })),
-      discount,
-      paymentMethod,
-      total: Math.max(0, subtotal - discount),
-    }
-    sales.value.push(sale)
+  }
+
+  /** Limpa as vendas ao sair, para não mostrar dados de outra empresa no próximo login. */
+  function resetSales() {
+    sales.value = []
+    salesStatus.value = 'idle'
+    salesError.value = null
+  }
+
+  /** A API confere e baixa o estoque; depois os produtos são recarregados com o estoque novo. */
+  async function registerSale(input: SaleInput) {
+    const sale = await salesService.create(input)
+    sales.value.unshift(sale)
+    await loadProducts()
     return sale
   }
 
-  function deleteSale(id: string) {
-    const sale = sales.value.find(item => item.id === id)
-    if (!sale) return
-    for (const item of sale.items) {
-      const product = products.value.find(product => product.id === item.productId)
-      if (product) product.stock += item.quantity
-    }
+  /** A API devolve o estoque dos itens; depois os produtos são recarregados. */
+  async function deleteSale(id: string) {
+    await salesService.remove(id)
     sales.value = sales.value.filter(item => item.id !== id)
+    await loadProducts()
   }
 
   return {
-    products, productsStatus, productsError, expenses, expensesStatus, expensesError, sales,
+    products, productsStatus, productsError, expenses, expensesStatus, expensesError,
+    sales, salesStatus, salesError,
     activeProducts, fixedExpenses, lowStockProducts,
     loadProducts, resetProducts, saveProduct, deleteProduct, addStock,
-    loadExpenses, resetExpenses, saveExpense, deleteExpense, registerSale, deleteSale,
+    loadExpenses, resetExpenses, saveExpense, deleteExpense,
+    loadSales, resetSales, registerSale, deleteSale,
   }
 })
