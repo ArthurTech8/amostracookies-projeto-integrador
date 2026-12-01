@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { Download, FileBarChart } from 'lucide-vue-next'
 import { useConfectioneryStore } from '../stores/confectionery'
-import { currency, dateLabel, todayISO } from '../utils/format'
+import { currency, dateLabel, expenseCategoryLabel, todayISO } from '../utils/format'
 
 const store = useConfectioneryStore()
 const period = ref('monthly')
@@ -60,7 +60,7 @@ function exportCsv() {
     <section class="panel table-panel"><div class="panel-heading"><div><h2>Vendas por produto</h2><p class="muted">{{ units }} unidade(s) vendida(s) · {{ sales.length }} venda(s)</p></div></div><div v-if="productRows.length" class="table-wrap"><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Faturamento bruto dos itens</th><th>Custo</th><th>Lucro bruto</th></tr></thead><tbody><tr v-for="[name, data] in productRows" :key="name"><td><strong>{{ name }}</strong></td><td>{{ data.quantity }}</td><td>{{ currency(data.revenue) }}</td><td>{{ currency(data.cost) }}</td><td class="positive">{{ currency(data.revenue - data.cost) }}</td></tr></tbody></table></div><div v-else class="empty-state"><p>Não há vendas neste período.</p></div></section>
   </template>
   <template v-else-if="kind === 'expenses'">
-    <section class="panel table-panel"><div class="panel-heading"><div><h2>Despesas no período</h2><p class="muted">Total: {{ currency(expenseTotal) }}</p></div></div><div v-if="expenses.length" class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th></tr></thead><tbody><tr v-for="expense in expenses" :key="expense.id"><td>{{ dateLabel(expense.date) }}</td><td>{{ expense.description }}</td><td>{{ expense.category }}</td><td>{{ expense.recurring ? 'Recorrente' : 'Variável' }}</td><td class="table-money">{{ currency(expense.amount) }}</td></tr></tbody></table></div><div v-else class="empty-state"><p>Não há despesas neste período.</p></div></section>
+    <section class="panel table-panel"><div class="panel-heading"><div><h2>Despesas no período</h2><p class="muted">Total: {{ currency(expenseTotal) }}</p></div></div><div v-if="expenses.length" class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th></tr></thead><tbody><tr v-for="expense in expenses" :key="expense.id"><td>{{ dateLabel(expense.date) }}</td><td>{{ expense.description }}</td><td>{{ expenseCategoryLabel(expense.category) }}</td><td>{{ expense.recurring ? 'Recorrente' : 'Variável' }}</td><td class="table-money">{{ currency(expense.amount) }}</td></tr></tbody></table></div><div v-else class="empty-state"><p>Não há despesas neste período.</p></div></section>
   </template>
   <template v-else>
     <section class="panel table-panel"><div class="panel-heading"><div><h2>Posição atual do estoque</h2><p class="muted">Estoque disponível de todos os produtos.</p></div></div><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Quantidade</th><th>Estoque mínimo</th><th>Situação</th></tr></thead><tbody><tr v-for="product in store.products" :key="product.id"><td>{{ product.name }}</td><td>{{ product.category }}</td><td>{{ product.stock }}</td><td>{{ product.minStock }}</td><td><span class="status" :class="{ inactive: product.stock <= product.minStock }">{{ product.stock <= product.minStock ? 'Repor estoque' : 'Disponível' }}</span></td></tr></tbody></table></div></section>

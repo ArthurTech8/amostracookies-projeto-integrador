@@ -1,0 +1,65 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import type { AuthUser } from '../../common/types/auth-user';
+import { requireCompanyId } from '../../common/utils/require-company-id';
+import { UserRole } from '../users/entities/user-role.enum';
+import { CreateExpenseDto } from './dto/create-expense.dto';
+import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { Expense } from './entities/expense.entity';
+import { ExpensesService } from './expenses.service';
+
+const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
+
+/** Despesas da empresa do token. Admins e colaboradores registram; só admins alteram e excluem. */
+@ApiTags('expenses')
+@ApiBearerAuth()
+@Roles(UserRole.Admin, UserRole.Staff)
+@Controller('expenses')
+export class ExpensesController {
+  constructor(private readonly expensesService: ExpensesService) {}
+
+  @Get()
+  findAll(@CurrentUser() user: AuthUser): Promise<Expense[]> {
+    return this.expensesService.findAll(requireCompanyId(user));
+  }
+
+  @Get(':id')
+  findOne(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Expense> {
+    return this.expensesService.findOne(requireCompanyId(user), id);
+  }
+
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateExpenseDto): Promise<Expense> {
+    return this.expensesService.create(requireCompanyId(user), user.userId, dto);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.Admin)
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuidPipe) id: string,
+    @Body() dto: UpdateExpenseDto,
+  ): Promise<Expense> {
+    return this.expensesService.update(requireCompanyId(user), id, dto);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.Admin)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<void> {
+    return this.expensesService.remove(requireCompanyId(user), id);
+  }
+}

@@ -24,14 +24,21 @@ export interface AuthProfile {
   company: { id: string; name: string; slug: string } | null
 }
 
+/** Categorias aceitas pela API de despesas. */
+export type ExpenseCategory = 'fixed_bills' | 'ingredients' | 'packaging' | 'transport' | 'maintenance' | 'other'
+
 export interface Expense {
   id: string
   description: string
-  category: string
+  category: ExpenseCategory
   amount: number
+  /** Data sem hora, no formato AAAA-MM-DD. */
   date: string
   recurring: boolean
 }
+
+/** Dados do formulário de despesa (sem o id). */
+export type ExpenseInput = Omit<Expense, 'id'>
 
 export interface SaleItem {
   productId: string

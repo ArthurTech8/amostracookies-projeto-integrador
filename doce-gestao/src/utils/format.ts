@@ -1,4 +1,16 @@
-export const currency = (value: number) =>
+import type { ExpenseCategory } from '../types'
+
+/** Rótulo exibido na tela para cada categoria de despesa, na ordem do formulário. */
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  fixed_bills: 'Contas fixas',
+  ingredients: 'Ingredientes',
+  packaging: 'Embalagens',
+  transport: 'Transporte',
+  maintenance: 'Manutenção',
+  other: 'Outros',
+}
+
+export const currency =(value: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
 
 export const dateLabel = (value: string) =>
@@ -10,4 +22,6 @@ export const todayISO = () => {
   return local.toISOString().slice(0, 10)
 }
 
-export const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+export const expenseCategoryLabel = (category: ExpenseCategory) => EXPENSE_CATEGORY_LABELS[category]
+
+export const makeId =() => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`

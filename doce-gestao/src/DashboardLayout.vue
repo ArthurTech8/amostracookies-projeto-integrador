@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Menu, X, CakeSlice } from 'lucide-vue-next'
 import Sidebar from './components/Sidebar.vue'
 import Dashboard from './components/Dashboard.vue'
@@ -12,15 +12,26 @@ import type { Product, Section } from './types'
 import { todayISO } from './utils/format'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
+import { useConfectioneryStore } from './stores/confectionery'
 
 const current = ref<Section>('dashboard')
 const editingProduct = ref<Product | null>(null)
 const mobileMenu = ref(false)
 const auth = useAuthStore()
+const store = useConfectioneryStore()
 const router = useRouter()
 
+// O layout só abre com sessão válida (guarda do router): busca os dados da empresa.
+onMounted(() => {
+  void store.loadProducts()
+  void store.loadExpenses()
+})
+
+/** Ao sair, limpa os dados para não mostrar a empresa anterior no próximo login. */
 function logout() {
   auth.logout()
+  store.resetProducts()
+  store.resetExpenses()
   void router.replace({ name: 'login' })
 }
 const pageTitle = computed(() => ({
