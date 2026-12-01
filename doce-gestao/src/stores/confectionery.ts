@@ -1,43 +1,34 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { expensesService } from '../services/expenses.service'
 import { errorMessage } from '../services/http'
 import { productsService } from '../services/products.service'
-import type { Expense, Product, ProductInput, Sale, SaleItem } from '../types'
+import type { Expense, ExpenseInput, Product, ProductInput, Sale, SaleItem } from '../types'
 import { makeId, todayISO } from '../utils/format'
 
 const STORAGE_KEY = 'doce-gestao-v1'
 
 /**
- * Despesas e vendas ainda ficam no navegador até migrarem para a API.
- * Produtos já vêm da API e não são mais salvos aqui.
+ * Vendas ainda ficam no navegador até migrarem para a API.
+ * Produtos e despesas já vêm da API e não são mais salvos aqui.
  */
 interface StoredData {
-  expenses: Expense[]
   sales: Sale[]
 }
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
-
-const initialData: StoredData = {
-  expenses: [
-    { id: 'internet-inicial', description: 'Internet', category: 'Contas fixas', amount: 120, date: todayISO(), recurring: true },
-    { id: 'luz-inicial', description: 'Energia elétrica', category: 'Contas fixas', amount: 230, date: todayISO(), recurring: true },
-    { id: 'agua-inicial', description: 'Água', category: 'Contas fixas', amount: 90, date: todayISO(), recurring: true },
-  ],
-  sales: [],
-}
 
 function loadData(): StoredData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<StoredData>
-      return { expenses: parsed.expenses ?? [], sales: parsed.sales ?? [] }
+      return { sales: parsed.sales ?? [] }
     }
   } catch {
     console.warn('Não foi possível carregar os dados salvos. Será usado o cadastro inicial.')
   }
-  return structuredClone(initialData)
+  return { sales: [] }
 }
 
 export const useConfectioneryStore = defineStore('confectionery', () => {
@@ -45,14 +36,13 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
   const products = ref<Product[]>([])
   const productsStatus = ref<LoadStatus>('idle')
   const productsError = ref<string | null>(null)
-  const expenses = ref<Expense[]>(loaded.expenses)
+  const expenses = ref<Expense[]>([])
+  const expensesStatus = ref<LoadStatus>('idle')
+  const expensesError = ref<string | null>(null)
   const sales = ref<Sale[]>(loaded.sales)
 
-  watch([expenses, sales], () => {
-    const data: StoredData = {
-      expenses: expenses.value,
-      sales: sales.value,
-    }
+  watch(sales, () => {
+    const data: StoredData = { sales: sales.value }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
   }, { deep: true })
 
@@ -98,11 +88,31 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
     replaceProduct(await productsService.addStock(id, quantity))
   }
 
-  function saveExpense(expense: Omit<Expense, 'id'>) {
-    expenses.value.push({ ...expense, id: makeId() })
+  async function loadExpenses() {
+    expensesStatus.value = 'loading'
+    expensesError.value = null
+    try {
+      expenses.value = await expensesService.list()
+      expensesStatus.value = 'ready'
+    } catch (error) {
+      expensesError.value = errorMessage(error)
+      expensesStatus.value = 'error'
+    }
   }
 
-  function deleteExpense(id: string) {
+  /** Limpa as despesas ao sair, para não mostrar dados de outra empresa no próximo login. */
+  function resetExpenses() {
+    expenses.value = []
+    expensesStatus.value = 'idle'
+    expensesError.value = null
+  }
+
+  async function saveExpense(input: ExpenseInput) {
+    expenses.value.unshift(await expensesService.create(input))
+  }
+
+  async function deleteExpense(id: string) {
+    await expensesService.remove(id)
     expenses.value = expenses.value.filter(expense => expense.id !== id)
   }
 
@@ -140,8 +150,9 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
   }
 
   return {
-    products, productsStatus, productsError, expenses, sales, activeProducts, fixedExpenses, lowStockProducts,
+    products, productsStatus, productsError, expenses, expensesStatus, expensesError, sales,
+    activeProducts, fixedExpenses, lowStockProducts,
     loadProducts, resetProducts, saveProduct, deleteProduct, addStock,
-    saveExpense, deleteExpense, registerSale, deleteSale,
+    loadExpenses, resetExpenses, saveExpense, deleteExpense, registerSale, deleteSale,
   }
 })

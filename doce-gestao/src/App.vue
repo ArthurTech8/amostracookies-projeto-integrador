@@ -23,12 +23,14 @@ const auth = useAuthStore()
 
 onMounted(() => auth.init())
 
-// Ao entrar, busca os produtos da empresa; ao sair, limpa tudo da sessão anterior.
+// Ao entrar, busca os produtos e as despesas da empresa; ao sair, limpa tudo da sessão anterior.
 watch(() => auth.isAuthenticated, authenticated => {
   if (authenticated) {
     store.loadProducts()
+    store.loadExpenses()
   } else {
     store.resetProducts()
+    store.resetExpenses()
     current.value = 'dashboard'
     editingProduct.value = null
   }
