@@ -40,6 +40,15 @@ export interface Expense {
 /** Dados do formulário de despesa (sem o id). */
 export type ExpenseInput = Omit<Expense, 'id'>
 
+/** Dados enviados para registrar uma venda. Preço e custo vêm do cadastro do produto na API. */
+export interface SaleInput {
+  items: { productId: string; quantity: number }[]
+  discount: number
+  paymentMethod: string
+  /** Data sem hora, no formato AAAA-MM-DD. */
+  date: string
+}
+
 export interface SaleItem {
   productId: string
   productName: string
