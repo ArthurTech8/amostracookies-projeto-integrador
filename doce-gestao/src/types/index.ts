@@ -25,7 +25,8 @@ export interface AuthProfile {
 }
 
 /** Categorias aceitas pela API de despesas. */
-export type ExpenseCategory = 'fixed_bills' | 'ingredients' | 'packaging' | 'transport' | 'maintenance' | 'other'
+export type ExpenseCategory =
+  'fixed_bills' | 'ingredients' | 'packaging' | 'transport' | 'maintenance' | 'other'
 
 export interface Expense {
   id: string
@@ -67,4 +68,4 @@ export interface Sale {
 }
 
 export type Period = 'daily' | 'weekly' | 'monthly'
-export type Section = 'dashboard' | 'products' | 'product-form' | 'expenses' | 'sales' | 'reports' 
+export type Section = 'dashboard' | 'products' | 'product-form' | 'expenses' | 'sales' | 'reports'

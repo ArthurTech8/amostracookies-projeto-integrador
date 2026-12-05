@@ -20,12 +20,13 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
   const salesStatus = ref<LoadStatus>('idle')
   const salesError = ref<string | null>(null)
 
-  const activeProducts = computed(() => products.value.filter(product => product.active))
-  const fixedExpenses = computed(() => expenses.value.filter(expense => expense.recurring).reduce((sum, item) => sum + item.amount, 0))
-  const lowStockProducts = computed(() => activeProducts.value.filter(product => product.stock <= product.minStock))
+  const activeProducts = computed(() => products.value.filter((product) => product.active))
+  const lowStockProducts = computed(() =>
+    activeProducts.value.filter((product) => product.stock <= product.minStock),
+  )
 
   function replaceProduct(updated: Product) {
-    const index = products.value.findIndex(item => item.id === updated.id)
+    const index = products.value.findIndex((item) => item.id === updated.id)
     if (index >= 0) products.value[index] = updated
     else products.value.push(updated)
   }
@@ -50,7 +51,9 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
   }
 
   async function saveProduct(input: ProductInput, id?: string) {
-    replaceProduct(id ? await productsService.update(id, input) : await productsService.create(input))
+    replaceProduct(
+      id ? await productsService.update(id, input) : await productsService.create(input),
+    )
   }
 
   /** "Excluir" desativa o produto na API; ele continua na lista como inativo. */
@@ -87,7 +90,7 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
 
   async function deleteExpense(id: string) {
     await expensesService.remove(id)
-    expenses.value = expenses.value.filter(expense => expense.id !== id)
+    expenses.value = expenses.value.filter((expense) => expense.id !== id)
   }
 
   async function loadSales() {
@@ -120,16 +123,34 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
   /** A API devolve o estoque dos itens; depois os produtos são recarregados. */
   async function deleteSale(id: string) {
     await salesService.remove(id)
-    sales.value = sales.value.filter(item => item.id !== id)
+    sales.value = sales.value.filter((item) => item.id !== id)
     await loadProducts()
   }
 
   return {
-    products, productsStatus, productsError, expenses, expensesStatus, expensesError,
-    sales, salesStatus, salesError,
-    activeProducts, fixedExpenses, lowStockProducts,
-    loadProducts, resetProducts, saveProduct, deleteProduct, addStock,
-    loadExpenses, resetExpenses, saveExpense, deleteExpense,
-    loadSales, resetSales, registerSale, deleteSale,
+    products,
+    productsStatus,
+    productsError,
+    expenses,
+    expensesStatus,
+    expensesError,
+    sales,
+    salesStatus,
+    salesError,
+    activeProducts,
+    lowStockProducts,
+    loadProducts,
+    resetProducts,
+    saveProduct,
+    deleteProduct,
+    addStock,
+    loadExpenses,
+    resetExpenses,
+    saveExpense,
+    deleteExpense,
+    loadSales,
+    resetSales,
+    registerSale,
+    deleteSale,
   }
 })
