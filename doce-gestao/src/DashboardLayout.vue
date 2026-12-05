@@ -32,25 +32,31 @@ onMounted(() => {
  * Quando a sessão termina (botão Sair ou token recusado pela API), limpa os dados
  * para não mostrar a empresa anterior no próximo login e volta para a tela de login.
  */
-watch(() => auth.isAuthenticated, authenticated => {
-  if (authenticated) return
-  store.resetProducts()
-  store.resetExpenses()
-  store.resetSales()
-  void router.replace({ name: 'login' })
-})
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) return
+    store.resetProducts()
+    store.resetExpenses()
+    store.resetSales()
+    void router.replace({ name: 'login' })
+  },
+)
 
 function logout() {
   auth.logout()
 }
-const pageTitle = computed(() => ({
-  dashboard: 'Visão geral',
-  products: 'Produtos e estoque',
-  'product-form': editingProduct.value ? 'Editar produto' : 'Cadastrar produto',
-  expenses: 'Despesas',
-  sales: 'Vendas',
-  reports: 'Relatórios',
-}[current.value]))
+const pageTitle = computed(
+  () =>
+    ({
+      dashboard: 'Visão geral',
+      products: 'Produtos e estoque',
+      'product-form': editingProduct.value ? 'Editar produto' : 'Cadastrar produto',
+      expenses: 'Despesas',
+      sales: 'Vendas',
+      reports: 'Relatórios',
+    })[current.value],
+)
 function navigate(section: Section) {
   if (section === 'product-form') editingProduct.value = null
   current.value = section
@@ -65,21 +71,38 @@ function editProduct(product: Product | null) {
 <template>
   <div class="app-layout">
     <div v-if="mobileMenu" class="mobile-overlay" @click="mobileMenu = false"></div>
-    <div class="sidebar-wrap" :class="{ open: mobileMenu }"><Sidebar :current="current" @navigate="navigate" /></div>
+    <div class="sidebar-wrap" :class="{ open: mobileMenu }">
+      <Sidebar :current="current" @navigate="navigate" />
+    </div>
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu-btn" aria-label="Abrir menu" @click="mobileMenu = !mobileMenu"><X v-if="mobileMenu" /><Menu v-else /></button>
-        <div class="breadcrumb"><span>Doce Gestão</span><span class="crumb-divider">/</span><strong>{{ pageTitle }}</strong></div>
-        <div class="topbar-right"><span class="today-label">{{ todayISO().split('-').reverse().join('/') }}</span><div class="topbar-avatar"><CakeSlice :size="18" /></div><button class="secondary-btn" type="button" @click="logout">Sair</button></div>
+        <button class="mobile-menu-btn" aria-label="Abrir menu" @click="mobileMenu = !mobileMenu">
+          <X v-if="mobileMenu" /><Menu v-else />
+        </button>
+        <div class="breadcrumb">
+          <span>Doce Gestão</span><span class="crumb-divider">/</span
+          ><strong>{{ pageTitle }}</strong>
+        </div>
+        <div class="topbar-right">
+          <span class="today-label">{{ todayISO().split('-').reverse().join('/') }}</span>
+          <div class="topbar-avatar"><CakeSlice :size="18" /></div>
+          <button class="secondary-btn" type="button" @click="logout">Sair</button>
+        </div>
       </header>
       <div class="content-area">
         <Dashboard v-if="current === 'dashboard'" />
         <Products v-else-if="current === 'products'" @edit="editProduct" />
-        <ProductForm v-else-if="current === 'product-form'" :product="editingProduct" @back="current = 'products'" />
+        <ProductForm
+          v-else-if="current === 'product-form'"
+          :product="editingProduct"
+          @back="current = 'products'"
+        />
         <Expenses v-else-if="current === 'expenses'" />
         <Sales v-else-if="current === 'sales'" />
         <Reports v-else-if="current === 'reports'" />
-        <footer class="app-footer"><span>♡</span> Doce Gestão — mais organização para adoçar seus resultados.</footer>
+        <footer class="app-footer">
+          <span>♡</span> Doce Gestão — mais organização para adoçar seus resultados.
+        </footer>
       </div>
     </main>
   </div>

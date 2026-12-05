@@ -20,7 +20,7 @@ function toSale(api: ApiSale): Sale {
   return {
     id: api.id,
     date: api.date,
-    items: api.items.map(item => ({
+    items: api.items.map((item) => ({
       productId: item.productId,
       productName: item.productName,
       quantity: item.quantity,
@@ -36,7 +36,7 @@ function toSale(api: ApiSale): Sale {
 /** Envia só os campos aceitos pela API (ela recusa campos desconhecidos). */
 function toPayload(input: SaleInput): SaleInput {
   return {
-    items: input.items.map(item => ({ productId: item.productId, quantity: item.quantity })),
+    items: input.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
     discount: input.discount,
     paymentMethod: input.paymentMethod,
     date: input.date,

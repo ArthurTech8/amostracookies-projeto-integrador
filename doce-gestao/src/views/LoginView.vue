@@ -53,22 +53,44 @@ async function submit() {
       <form :aria-busy="pending" @submit.prevent="submit">
         <label class="field">
           Código da empresa
-          <input v-model.trim="companySlug" name="company" maxlength="60" autocomplete="organization"
-            autocapitalize="none" spellcheck="false" required />
+          <input
+            v-model.trim="companySlug"
+            name="company"
+            maxlength="60"
+            autocomplete="organization"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
         </label>
         <label class="field">
           Usuário
-          <input v-model.trim="username" name="username" autocomplete="username"
-            autocapitalize="none" spellcheck="false" required />
+          <input
+            v-model.trim="username"
+            name="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
         </label>
         <div class="field">
           <label for="login-password">Senha</label>
           <div class="password-field">
-            <input id="login-password" v-model="password" name="password"
-              :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required />
-            <button type="button" class="password-toggle"
+            <input
+              id="login-password"
+              v-model="password"
+              name="password"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              class="password-toggle"
               :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
-              @click="showPassword = !showPassword">
+              @click="showPassword = !showPassword"
+            >
               <EyeOff v-if="showPassword" :size="19" aria-hidden="true" />
               <Eye v-else :size="19" aria-hidden="true" />
             </button>
@@ -120,7 +142,8 @@ form {
   gap: 16px;
 }
 
-.field, .error-message {
+.field,
+.error-message {
   font-size: 14px;
 }
 
