@@ -9,10 +9,12 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
@@ -31,9 +33,13 @@ const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
+  /** Sem `from` e `to`, lista todas as despesas; com eles, só as do período (dois dias incluídos). */
   @Get()
-  findAll(@CurrentUser() user: AuthUser): Promise<Expense[]> {
-    return this.expensesService.findAll(requireCompanyId(user));
+  findAll(
+    @CurrentUser() user: AuthUser,
+    @Query() period: OptionalPeriodQueryDto,
+  ): Promise<Expense[]> {
+    return this.expensesService.findAll(requireCompanyId(user), period);
   }
 
   @Get(':id')
