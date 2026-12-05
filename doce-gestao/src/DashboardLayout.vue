@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Menu, X, CakeSlice } from 'lucide-vue-next'
 import Sidebar from './components/Sidebar.vue'
 import Dashboard from './components/Dashboard.vue'
@@ -28,13 +28,20 @@ onMounted(() => {
   void store.loadSales()
 })
 
-/** Ao sair, limpa os dados para não mostrar a empresa anterior no próximo login. */
-function logout() {
-  auth.logout()
+/**
+ * Quando a sessão termina (botão Sair ou token recusado pela API), limpa os dados
+ * para não mostrar a empresa anterior no próximo login e volta para a tela de login.
+ */
+watch(() => auth.isAuthenticated, authenticated => {
+  if (authenticated) return
   store.resetProducts()
   store.resetExpenses()
   store.resetSales()
   void router.replace({ name: 'login' })
+})
+
+function logout() {
+  auth.logout()
 }
 const pageTitle = computed(() => ({
   dashboard: 'Visão geral',

@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { CakeSlice, Eye, EyeOff } from 'lucide-vue-next'
-import { AuthError } from '../services/auth'
+import { errorMessage as apiErrorMessage } from '../services/http'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -34,13 +34,8 @@ async function submit() {
     password.value = ''
     await router.replace({ name: 'dashboard' })
   } catch (error) {
-    if (error instanceof AuthError && error.status === 401) {
-      errorMessage.value = 'Empresa, usuário ou senha inválidos.'
-    } else if (error instanceof AuthError && error.status === 400) {
-      errorMessage.value = 'Confira os campos e tente novamente.'
-    } else {
-      errorMessage.value = 'Não foi possível entrar. Confira sua conexão e tente novamente.'
-    }
+    // A API já devolve a mensagem em português (ex.: "Empresa, usuário ou senha inválidos.").
+    errorMessage.value = apiErrorMessage(error)
   } finally {
     pending.value = false
   }

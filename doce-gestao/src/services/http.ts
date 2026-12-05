@@ -77,7 +77,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data: unknown = response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
-    if ((response.status === 401 || response.status === 403) && token) unauthorizedHandler?.()
+    // Só 401 encerra a sessão. 403 é "sem permissão para esta ação": o usuário continua logado.
+    if (response.status === 401 && token) unauthorizedHandler?.()
     throw new ApiError(extractMessage(data), response.status)
   }
   return data as T
