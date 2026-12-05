@@ -130,6 +130,15 @@ O que já usa a API: login, **Produtos e estoque** (cadastro, edição, desativa
 
 A API de vendas já existe (`GET/POST /api/sales`, `GET/DELETE /api/sales/:id`, veja no Swagger), mas a tela de Vendas ainda não a usa.
 
+**Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
+
+- Todo produto tem código de barras (`barcode`) e simbologia (`barcodeType`: `ean13`, `ean8` ou `code128`). O código é único dentro da empresa; duas empresas podem usar o mesmo.
+- `POST /api/products` aceita `barcode` opcional: EAN-13, EAN-8, UPC-A (gravado como EAN-13, com um 0 na frente) ou Code 128 (até 48 caracteres, sem acento nem espaço). O dígito verificador é conferido. Sem `barcode`, a API gera um EAN-13 interno com prefixo 20 (`2000000000015`, `2000000000022`...), numerado por empresa.
+- `PATCH /api/products/:id` troca o código por outro válido. `null` é recusado com 400: o código não pode ser removido.
+- `GET /api/products/by-barcode?code=...` busca o produto pelo código lido no leitor. Devolve 400 se o código for inválido, 404 se não estiver cadastrado na empresa e o produto (inclusive inativo; confira `active`) se encontrar.
+- Código repetido na mesma empresa devolve 409, com o nome do produto que já usa o código.
+- A migration `AddBarcodeToProducts` dá um EAN-13 interno a cada produto que já existe, antes de tornar a coluna obrigatória. Siga as regras do passo 4: não rode essa migration no banco compartilhado antes do merge.
+
 Se a API não estiver em `http://localhost:3000/api`, crie `doce-gestao/.env` a partir de `doce-gestao/.env.example` e ajuste `VITE_API_URL`.
 
 ## Scripts disponíveis
