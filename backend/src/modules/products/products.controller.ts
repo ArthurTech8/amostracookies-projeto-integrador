@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -16,6 +17,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
+import { BarcodeQueryDto } from './dto/barcode-query.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { StockEntryDto } from './dto/stock-entry.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -35,6 +37,16 @@ export class ProductsController {
   @Get()
   findAll(@CurrentUser() user: AuthUser): Promise<Product[]> {
     return this.productsService.findAll(requireCompanyId(user));
+  }
+
+  /**
+   * Busca pelo código de barras (`?code=...`), usada pelo caixa e pelo cadastro por bipagem.
+   * Valida o dígito verificador antes de consultar. Devolve também produtos inativos.
+   * Declarada antes de `:id` para a rota não ser tratada como um id.
+   */
+  @Get('by-barcode')
+  findByBarcode(@CurrentUser() user: AuthUser, @Query() query: BarcodeQueryDto): Promise<Product> {
+    return this.productsService.findByBarcode(requireCompanyId(user), query.code);
   }
 
   @Get(':id')

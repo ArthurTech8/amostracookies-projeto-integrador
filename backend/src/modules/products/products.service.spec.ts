@@ -1,7 +1,16 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import type { DeepPartial, FindManyOptions, FindOneOptions } from 'typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import {
+  QueryFailedError,
+  type DeepPartial,
+  type EntityTarget,
+  type FindManyOptions,
+  type FindOneOptions,
+} from 'typeorm';
+import { Company } from '../companies/entities/company.entity';
+import type { CreateProductDto } from './dto/create-product.dto';
+import { BarcodeType } from './entities/barcode-type.enum';
 import { Product } from './entities/product.entity';
 import { ProductsService } from './products.service';
 
@@ -13,6 +22,8 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     companyId: COMPANY_ID,
     name: 'Cupcake',
     category: 'Cupcakes',
+    barcode: '7891000315507',
+    barcodeType: BarcodeType.Ean13,
     description: '',
     cost: 4.5,
     price: 8,
@@ -23,20 +34,77 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
   });
 }
 
+/** Erro que o PostgreSQL devolve quando o índice único de código de barras é violado. */
+function duplicateBarcodeError(): QueryFailedError {
+  const driverError = Object.assign(new Error('duplicate key'), {
+    code: '23505',
+    constraint: 'UQ_products_company_barcode',
+  });
+  return new QueryFailedError('INSERT ...', [], driverError);
+}
+
 describe('ProductsService', () => {
   let service: ProductsService;
+
+  /** Consulta do último código interno: registra os filtros e devolve `lastBarcode`. */
+  const lastInternal: { lastBarcode: string | null; filters: unknown[][] } = {
+    lastBarcode: null,
+    filters: [],
+  };
+
+  interface FakeQueryBuilder {
+    select(): FakeQueryBuilder;
+    where(...args: unknown[]): FakeQueryBuilder;
+    andWhere(...args: unknown[]): FakeQueryBuilder;
+    getRawOne(): Promise<{ lastBarcode: string | null }>;
+  }
+  const queryBuilder: FakeQueryBuilder = {
+    select: () => queryBuilder,
+    where: (...args: unknown[]) => {
+      lastInternal.filters.push(args);
+      return queryBuilder;
+    },
+    andWhere: (...args: unknown[]) => {
+      lastInternal.filters.push(args);
+      return queryBuilder;
+    },
+    getRawOne: () => Promise.resolve({ lastBarcode: lastInternal.lastBarcode }),
+  };
+
+  const manager = {
+    findOne: jest.fn<Promise<Product | Company | null>, [EntityTarget<unknown>, FindOneOptions]>(),
+    create: jest.fn((_target: EntityTarget<Product>, data: DeepPartial<Product>) =>
+      Object.assign(new Product(), data),
+    ),
+    save: jest.fn((product: Product) => Promise.resolve(product)),
+    createQueryBuilder: jest.fn((): FakeQueryBuilder => queryBuilder),
+  };
+
   const repository = {
     find: jest.fn<Promise<Product[]>, [FindManyOptions<Product>]>(),
     findOne: jest.fn<Promise<Product | null>, [FindOneOptions<Product>]>(),
-    create: jest.fn((data: DeepPartial<Product>) => Object.assign(new Product(), data)),
     save: jest.fn((product: Product) => Promise.resolve(product)),
     increment: jest.fn<Promise<unknown>, [Partial<Product>, string, number]>(),
+    manager,
   };
+
+  const dataSource = {
+    transaction: jest.fn((work: (m: typeof manager) => Promise<unknown>) => work(manager)),
+  };
+
+  const dto: CreateProductDto = { name: 'Brigadeiro', category: 'Docinhos', cost: 0.8, price: 2.5 };
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    lastInternal.lastBarcode = null;
+    lastInternal.filters = [];
+    manager.findOne.mockResolvedValue(null);
     const moduleRef = await Test.createTestingModule({
-      providers: [ProductsService, { provide: getRepositoryToken(Product), useValue: repository }],
+      providers: [
+        ProductsService,
+        { provide: getRepositoryToken(Product), useValue: repository },
+        { provide: getDataSourceToken(), useValue: dataSource },
+      ],
     }).compile();
     service = moduleRef.get(ProductsService);
   });
@@ -62,12 +130,7 @@ describe('ProductsService', () => {
   });
 
   it('cria o produto na empresa do token com valores padrão', async () => {
-    const product = await service.create(COMPANY_ID, {
-      name: 'Brigadeiro',
-      category: 'Docinhos',
-      cost: 0.8,
-      price: 2.5,
-    });
+    const product = await service.create(COMPANY_ID, { ...dto, barcode: '7891000315507' });
 
     expect(product).toMatchObject({
       companyId: COMPANY_ID,
@@ -76,6 +139,7 @@ describe('ProductsService', () => {
       minStock: 0,
       active: true,
     });
+    expect(dataSource.transaction).toHaveBeenCalled();
   });
 
   it('altera só os campos enviados', async () => {
@@ -84,6 +148,7 @@ describe('ProductsService', () => {
     const product = await service.update(COMPANY_ID, 'product-1', { price: 9.5 });
 
     expect(product).toMatchObject({ price: 9.5, cost: 4.5, name: 'Cupcake' });
+    expect(product.barcode).toBe('7891000315507');
   });
 
   it('excluir desativa o produto em vez de apagar', async () => {
@@ -121,5 +186,135 @@ describe('ProductsService', () => {
     repository.findOne.mockResolvedValue(makeProduct({ stock: 999_999 }));
 
     await expect(service.addStock(COMPANY_ID, 'product-1', 5)).rejects.toThrow(BadRequestException);
+  });
+
+  describe('código de barras no cadastro', () => {
+    it('grava o código de fábrica com a simbologia identificada', async () => {
+      const product = await service.create(COMPANY_ID, { ...dto, barcode: '96385074' });
+
+      expect(product).toMatchObject({ barcode: '96385074', barcodeType: BarcodeType.Ean8 });
+      expect(manager.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('grava UPC-A como EAN-13, com o zero na frente', async () => {
+      const product = await service.create(COMPANY_ID, { ...dto, barcode: '036000291452' });
+
+      expect(product).toMatchObject({
+        barcode: '0036000291452',
+        barcodeType: BarcodeType.Ean13,
+      });
+    });
+
+    it('sem código, gera o primeiro EAN-13 interno da empresa travando a empresa', async () => {
+      const product = await service.create(COMPANY_ID, dto);
+
+      expect(product).toMatchObject({ barcode: '2000000000015', barcodeType: BarcodeType.Ean13 });
+      expect(manager.findOne).toHaveBeenCalledWith(Company, {
+        where: { id: COMPANY_ID },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(lastInternal.filters).toEqual([
+        ['product.companyId = :companyId', { companyId: COMPANY_ID }],
+        ['product.barcodeType = :type', { type: BarcodeType.Ean13 }],
+        ['product.barcode LIKE :prefix', { prefix: '20%' }],
+      ]);
+    });
+
+    it('sem código, continua a sequência interna da empresa', async () => {
+      lastInternal.lastBarcode = '2000000000015';
+
+      const product = await service.create(COMPANY_ID, dto);
+
+      expect(product.barcode).toBe('2000000000022');
+    });
+
+    it('recusa com 409 código que já pertence a outro produto da empresa, dizendo qual', async () => {
+      manager.findOne.mockResolvedValue(makeProduct({ id: 'outro', name: 'Bolo de pote' }));
+
+      await expect(
+        service.create(COMPANY_ID, { ...dto, barcode: '7891000315507' }),
+      ).rejects.toThrow(
+        new ConflictException(
+          'O código de barras 7891000315507 já pertence ao produto "Bolo de pote".',
+        ),
+      );
+      expect(manager.findOne.mock.calls[0][1].where).toEqual({
+        companyId: COMPANY_ID,
+        barcode: '7891000315507',
+      });
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it('converte em 409 a violação do índice único (dois cadastros ao mesmo tempo)', async () => {
+      manager.save.mockRejectedValueOnce(duplicateBarcodeError());
+
+      await expect(
+        service.create(COMPANY_ID, { ...dto, barcode: '7891000315507' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('recusa com 400 código com dígito verificador errado', async () => {
+      await expect(
+        service.create(COMPANY_ID, { ...dto, barcode: '7891000315508' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it('troca o código do produto quando o novo está livre', async () => {
+      repository.findOne.mockResolvedValue(makeProduct());
+
+      const product = await service.update(COMPANY_ID, 'product-1', { barcode: 'CX-0001' });
+
+      expect(product).toMatchObject({ barcode: 'CX-0001', barcodeType: BarcodeType.Code128 });
+    });
+
+    it('aceita reenviar o mesmo código do próprio produto', async () => {
+      repository.findOne.mockResolvedValue(makeProduct());
+      manager.findOne.mockResolvedValue(makeProduct());
+
+      const product = await service.update(COMPANY_ID, 'product-1', {
+        barcode: '7891000315507',
+      });
+
+      expect(product.barcode).toBe('7891000315507');
+    });
+
+    it('não troca para um código que já é de outro produto', async () => {
+      repository.findOne.mockResolvedValue(makeProduct());
+      manager.findOne.mockResolvedValue(makeProduct({ id: 'outro', barcode: '96385074' }));
+
+      await expect(
+        service.update(COMPANY_ID, 'product-1', { barcode: '96385074' }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findByBarcode', () => {
+    it('busca pelo código normalizado, só na empresa do token', async () => {
+      repository.findOne.mockResolvedValue(makeProduct({ barcode: '0036000291452' }));
+
+      await service.findByBarcode(COMPANY_ID, ' 036000291452 ');
+
+      expect(repository.findOne.mock.calls[0][0].where).toEqual({
+        companyId: COMPANY_ID,
+        barcode: '0036000291452',
+      });
+    });
+
+    it('devolve 404 quando o código não está cadastrado na empresa', async () => {
+      repository.findOne.mockResolvedValue(null);
+
+      await expect(service.findByBarcode(COMPANY_ID, '7891000315507')).rejects.toThrow(
+        new NotFoundException('Nenhum produto cadastrado com este código de barras.'),
+      );
+    });
+
+    it('não consulta o banco com código inválido', async () => {
+      await expect(service.findByBarcode(COMPANY_ID, '7891000315508')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(repository.findOne).not.toHaveBeenCalled();
+    });
   });
 });
