@@ -10,7 +10,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   other: 'Outros',
 }
 
-export const currency =(value: number) =>
+export const currency = (value: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
 
 export const dateLabel = (value: string) =>
@@ -23,5 +23,3 @@ export const todayISO = () => {
 }
 
 export const expenseCategoryLabel = (category: ExpenseCategory) => EXPENSE_CATEGORY_LABELS[category]
-
-export const makeId =() => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
