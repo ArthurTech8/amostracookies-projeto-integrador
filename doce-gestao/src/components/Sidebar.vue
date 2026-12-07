@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { Section } from '../types'
+import { useAuthStore } from '../stores/auth'
 import {
   LayoutDashboard,
   Package,
@@ -8,18 +10,28 @@ import {
   ShoppingCart,
   ChartNoAxesCombined,
   CakeSlice,
+  Users,
 } from 'lucide-vue-next'
 
 defineProps<{ current: Section }>()
 const emit = defineEmits<{ navigate: [section: Section] }>()
-const links: { id: Section; label: string; icon: typeof LayoutDashboard }[] = [
+const auth = useAuthStore()
+const allLinks: {
+  id: Section
+  label: string
+  icon: typeof LayoutDashboard
+  adminOnly?: boolean
+}[] = [
   { id: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
   { id: 'products', label: 'Produtos e estoque', icon: Package },
   { id: 'product-form', label: 'Cadastrar produto', icon: PlusCircle },
   { id: 'expenses', label: 'Despesas', icon: ReceiptText },
   { id: 'sales', label: 'Vendas', icon: ShoppingCart },
   { id: 'reports', label: 'Relatórios', icon: ChartNoAxesCombined },
+  { id: 'users', label: 'Usuários', icon: Users, adminOnly: true },
 ]
+/** Links só de admin ficam escondidos para colaboradores (a API também recusa). */
+const links = computed(() => allLinks.filter((link) => !link.adminOnly || auth.isAdmin))
 </script>
 
 <template>

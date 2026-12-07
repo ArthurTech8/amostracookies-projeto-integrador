@@ -1,4 +1,11 @@
-import type { ExpenseCategory } from '../types'
+import type { ExpenseCategory, UserRole } from '../types'
+
+/** Nome de cada perfil de acesso, como exibido na tela. */
+export const ROLE_LABELS: Record<UserRole, string> = {
+  super_admin: 'Super admin',
+  admin: 'Administrador',
+  staff: 'Colaborador',
+}
 
 /** Rótulo exibido na tela para cada categoria de despesa, na ordem do formulário. */
 export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {

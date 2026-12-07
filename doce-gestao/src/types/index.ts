@@ -24,6 +24,34 @@ export interface AuthProfile {
   company: { id: string; name: string; slug: string } | null
 }
 
+/** Papéis que um admin pode dar aos usuários da empresa. */
+export type CompanyRole = 'admin' | 'staff'
+
+/** Usuário da empresa, como mostrado na tela de Usuários. */
+export interface CompanyUser {
+  id: string
+  name: string
+  username: string
+  role: CompanyRole
+  active: boolean
+}
+
+/** Dados para cadastrar um usuário. O nome de usuário é salvo em minúsculas pela API. */
+export interface UserCreateInput {
+  name: string
+  username: string
+  password: string
+  role: CompanyRole
+}
+
+/** Campos que podem ser alterados. O nome de usuário não muda depois do cadastro. */
+export interface UserUpdateInput {
+  name?: string
+  password?: string
+  role?: CompanyRole
+  active?: boolean
+}
+
 /** Categorias aceitas pela API de despesas. */
 export type ExpenseCategory =
   'fixed_bills' | 'ingredients' | 'packaging' | 'transport' | 'maintenance' | 'other'
@@ -68,4 +96,5 @@ export interface Sale {
 }
 
 export type Period = 'daily' | 'weekly' | 'monthly'
-export type Section = 'dashboard' | 'products' | 'product-form' | 'expenses' | 'sales' | 'reports'
+export type Section =
+  'dashboard' | 'products' | 'product-form' | 'expenses' | 'sales' | 'reports' | 'users'

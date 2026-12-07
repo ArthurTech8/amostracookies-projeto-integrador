@@ -13,6 +13,8 @@ export const useAuthStore = defineStore('auth', () => {
   const sessionMessage = ref<string | null>(null)
 
   const isAuthenticated = computed(() => status.value === 'authenticated')
+  /** Admin da empresa: gerencia usuários e exclui vendas e despesas (regras da API). */
+  const isAdmin = computed(() => user.value?.role === 'admin')
 
   function clearSession(message: string | null = null) {
     tokenStorage.clear()
@@ -58,5 +60,5 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession()
   }
 
-  return { user, status, sessionMessage, isAuthenticated, init, login, logout }
+  return { user, status, sessionMessage, isAuthenticated, isAdmin, init, login, logout }
 })
