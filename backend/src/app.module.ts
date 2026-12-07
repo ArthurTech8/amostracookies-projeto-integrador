@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { ProductsModule } from './modules/products/products.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -28,6 +29,7 @@ import { UsersModule } from './modules/users/users.module';
     ProductsModule,
     SalesModule,
     ExpensesModule,
+    ReportsModule,
   ],
 })
 export class AppModule {}

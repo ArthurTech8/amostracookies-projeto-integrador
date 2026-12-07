@@ -8,10 +8,12 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
@@ -29,9 +31,10 @@ const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 export class SalesController {
   constructor(private readonly salesService: SalesService) {}
 
+  /** Sem `from` e `to`, lista todas as vendas; com eles, só as do período (dois dias incluídos). */
   @Get()
-  findAll(@CurrentUser() user: AuthUser): Promise<Sale[]> {
-    return this.salesService.findAll(requireCompanyId(user));
+  findAll(@CurrentUser() user: AuthUser, @Query() period: OptionalPeriodQueryDto): Promise<Sale[]> {
+    return this.salesService.findAll(requireCompanyId(user), period);
   }
 
   @Get(':id')

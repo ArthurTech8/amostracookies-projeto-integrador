@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Between, Repository } from 'typeorm';
+import type { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { Expense } from './entities/expense.entity';
@@ -12,10 +13,11 @@ export class ExpensesService {
     @InjectRepository(Expense) private readonly expensesRepository: Repository<Expense>,
   ) {}
 
-  /** Histórico de despesas, mais recentes primeiro. */
-  findAll(companyId: string): Promise<Expense[]> {
+  /** Histórico de despesas, mais recentes primeiro. Com período, só as despesas entre `from` e `to`. */
+  findAll(companyId: string, period: OptionalPeriodQueryDto = {}): Promise<Expense[]> {
+    const { from, to } = period;
     return this.expensesRepository.find({
-      where: { companyId },
+      where: from && to ? { companyId, date: Between(from, to) } : { companyId },
       order: { date: 'DESC', createdAt: 'DESC' },
     });
   }
