@@ -130,6 +130,19 @@ O que já usa a API: login, **Produtos e estoque** (cadastro, edição, desativa
 
 A API de vendas já existe (`GET/POST /api/sales`, `GET/DELETE /api/sales/:id`, veja no Swagger), mas a tela de Vendas ainda não a usa.
 
+### Perfis de acesso
+
+Cada usuário de uma empresa tem um perfil. As regras valem na API (`@Roles` + `RolesGuard`); o frontend só esconde o que o perfil não pode usar.
+
+| Ação | Administrador (`admin`) | Colaborador (`staff`) |
+| --- | --- | --- |
+| Ver e cadastrar produtos, estoque, vendas e despesas | Sim | Sim |
+| Ver relatórios | Sim | Sim |
+| Excluir vendas e despesas | Sim | Não |
+| Gerenciar usuários (tela **Usuários**, `GET/POST /api/users`, `PATCH /api/users/:id`) | Sim | Não |
+
+Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e desativa ou reativa usuários. Ninguém pode rebaixar nem desativar o próprio usuário, e a empresa precisa ter sempre pelo menos um admin ativo. Um usuário desativado perde o acesso já na próxima requisição.
+
 **Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
 
 - Todo produto tem código de barras (`barcode`) e simbologia (`barcodeType`: `ean13`, `ean8` ou `code128`). O código é único dentro da empresa; duas empresas podem usar o mesmo.

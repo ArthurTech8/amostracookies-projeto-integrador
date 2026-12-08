@@ -148,5 +148,35 @@ describe('UsersService', () => {
       const saved = repository.save.mock.calls[0][0];
       expect(compareSync('nova-senha-123', saved.passwordHash)).toBe(true);
     });
+
+    it('desativa um colaborador sem precisar contar os admins', async () => {
+      repository.findOne.mockResolvedValue(makeUser({ id: 'staff-1', role: UserRole.Staff }));
+
+      const user = await service.update(COMPANY_ID, 'admin-1', 'staff-1', { active: false });
+
+      expect(user.active).toBe(false);
+      expect(repository.count).not.toHaveBeenCalled();
+    });
+
+    it('reativa um usuário desativado', async () => {
+      repository.findOne.mockResolvedValue(
+        makeUser({ id: 'staff-1', role: UserRole.Staff, active: false }),
+      );
+
+      const user = await service.update(COMPANY_ID, 'admin-1', 'staff-1', { active: true });
+
+      expect(user.active).toBe(true);
+    });
+
+    it('promove um colaborador a admin', async () => {
+      repository.findOne.mockResolvedValue(makeUser({ id: 'staff-1', role: UserRole.Staff }));
+
+      const user = await service.update(COMPANY_ID, 'admin-1', 'staff-1', {
+        role: UserRole.Admin,
+      });
+
+      expect(user.role).toBe(UserRole.Admin);
+      expect(repository.count).not.toHaveBeenCalled();
+    });
   });
 });

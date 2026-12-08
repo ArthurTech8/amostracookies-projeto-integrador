@@ -8,17 +8,20 @@ import ProductForm from './components/ProductForm.vue'
 import Expenses from './components/Expenses.vue'
 import Sales from './components/Sales.vue'
 import Reports from './components/Reports.vue'
+import Users from './components/Users.vue'
 import type { Product, Section } from './types'
-import { todayISO } from './utils/format'
+import { ROLE_LABELS, todayISO } from './utils/format'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useConfectioneryStore } from './stores/confectionery'
+import { useUsersStore } from './stores/users'
 
 const current = ref<Section>('dashboard')
 const editingProduct = ref<Product | null>(null)
 const mobileMenu = ref(false)
 const auth = useAuthStore()
 const store = useConfectioneryStore()
+const usersStore = useUsersStore()
 const router = useRouter()
 
 // O layout só abre com sessão válida (guarda do router): busca os dados da empresa.
@@ -39,7 +42,16 @@ watch(
     store.resetProducts()
     store.resetExpenses()
     store.resetSales()
+    usersStore.resetUsers()
     void router.replace({ name: 'login' })
+  },
+)
+
+/** Perdeu o perfil de admin (ex.: rebaixado por outro admin) estando na tela de Usuários. */
+watch(
+  () => auth.isAdmin,
+  (admin) => {
+    if (!admin && current.value === 'users') current.value = 'dashboard'
   },
 )
 
@@ -55,9 +67,12 @@ const pageTitle = computed(
       expenses: 'Despesas',
       sales: 'Vendas',
       reports: 'Relatórios',
+      users: 'Usuários',
     })[current.value],
 )
 function navigate(section: Section) {
+  // Tela de usuários é só de admin.
+  if (section === 'users' && !auth.isAdmin) return
   if (section === 'product-form') editingProduct.value = null
   current.value = section
   mobileMenu.value = false
@@ -85,6 +100,9 @@ function editProduct(product: Product | null) {
         </div>
         <div class="topbar-right">
           <span class="today-label">{{ todayISO().split('-').reverse().join('/') }}</span>
+          <span v-if="auth.user" class="today-label"
+            >{{ auth.user.name }} · {{ ROLE_LABELS[auth.user.role] }}</span
+          >
           <div class="topbar-avatar"><CakeSlice :size="18" /></div>
           <button class="secondary-btn" type="button" @click="logout">Sair</button>
         </div>
@@ -100,6 +118,7 @@ function editProduct(product: Product | null) {
         <Expenses v-else-if="current === 'expenses'" />
         <Sales v-else-if="current === 'sales'" />
         <Reports v-else-if="current === 'reports'" />
+        <Users v-else-if="current === 'users' && auth.isAdmin" />
         <footer class="app-footer">
           <span>♡</span> Doce Gestão — mais organização para adoçar seus resultados.
         </footer>

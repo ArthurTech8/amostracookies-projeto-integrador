@@ -13,6 +13,8 @@ export const useAuthStore = defineStore('auth', () => {
   const sessionMessage = ref<string | null>(null)
 
   const isAuthenticated = computed(() => status.value === 'authenticated')
+  /** Admin da empresa: gerencia usuários e exclui vendas e despesas (regras da API). */
+  const isAdmin = computed(() => user.value?.role === 'admin')
 
   function clearSession(message: string | null = null) {
     tokenStorage.clear()
@@ -46,6 +48,19 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Atualiza nome e perfil de quem está logado (ex.: após editar o próprio usuário
+   * ou após a API responder 403 porque outro admin mudou o perfil).
+   */
+  async function refreshProfile() {
+    if (status.value !== 'authenticated') return
+    try {
+      user.value = await authService.me()
+    } catch {
+      // 401 já encerra a sessão pelo onUnauthorized; outros erros mantêm o perfil atual.
+    }
+  }
+
   async function login(payload: LoginPayload) {
     const response = await authService.login(payload)
     tokenStorage.set(response.accessToken)
@@ -58,5 +73,15 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession()
   }
 
-  return { user, status, sessionMessage, isAuthenticated, init, login, logout }
+  return {
+    user,
+    status,
+    sessionMessage,
+    isAuthenticated,
+    isAdmin,
+    init,
+    refreshProfile,
+    login,
+    logout,
+  }
 })

@@ -32,7 +32,7 @@ const saving = ref(false)
 const toDelete = ref<Expense | null>(null)
 const deleting = ref(false)
 /** Só admin exclui despesas (regra da API). */
-const canDelete = computed(() => auth.user?.role === 'admin')
+const canDelete = computed(() => auth.isAdmin)
 const total = computed(() => store.expenses.reduce((sum, expense) => sum + expense.amount, 0))
 const recurringTotal = computed(() =>
   store.expenses

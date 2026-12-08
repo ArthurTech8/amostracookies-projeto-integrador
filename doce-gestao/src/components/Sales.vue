@@ -21,7 +21,7 @@ const saving = ref(false)
 const toDelete = ref<Sale | null>(null)
 const deleting = ref(false)
 /** Só admin exclui vendas (regra da API). */
-const canDelete = computed(() => auth.user?.role === 'admin')
+const canDelete = computed(() => auth.isAdmin)
 const sortedSales = computed(() => [...store.sales].sort((a, b) => b.date.localeCompare(a.date)))
 const subtotal = computed(() =>
   cart.value.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
