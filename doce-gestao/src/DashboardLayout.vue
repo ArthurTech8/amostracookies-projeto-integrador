@@ -47,6 +47,14 @@ watch(
   },
 )
 
+/** Perdeu o perfil de admin (ex.: rebaixado por outro admin) estando na tela de Usuários. */
+watch(
+  () => auth.isAdmin,
+  (admin) => {
+    if (!admin && current.value === 'users') current.value = 'dashboard'
+  },
+)
+
 function logout() {
   auth.logout()
 }
