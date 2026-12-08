@@ -5,9 +5,10 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { useUsersStore } from '../stores/users'
+import { companiesService } from '../services/companies.service'
 import { errorMessage } from '../services/http'
-import type { CompanyRole, CompanyUser } from '../types'
-import { ROLE_LABELS } from '../utils/format'
+import type { Company, CompanyRole, CompanyUser, UserScreen } from '../types'
+import { ALL_SCREENS, ROLE_LABELS, SCREEN_LABELS } from '../utils/format'
 
 /** Mesmas regras da API (backend/src/common/validation/patterns.ts). */
 const USERNAME_PATTERN = '[a-z0-9._\\-]+'
@@ -27,8 +28,15 @@ interface UserForm {
   username: string
   password: string
   role: CompanyRole
+  allowedScreens: UserScreen[]
 }
-const emptyForm = (): UserForm => ({ name: '', username: '', password: '', role: 'staff' })
+const emptyForm = (): UserForm => ({
+  name: '',
+  username: '',
+  password: '',
+  role: 'staff',
+  allowedScreens: [...ALL_SCREENS],
+})
 const form = reactive<UserForm>(emptyForm())
 const showForm = ref(false)
 /** Usuário em edição; `null` quando o formulário é de cadastro. */
@@ -39,14 +47,44 @@ const toggling = ref(false)
 
 /** O próprio admin não pode se rebaixar nem se desativar (regra da API). */
 const editingSelf = computed(() => editing.value?.id === auth.user?.id)
-const activeCount = computed(() => store.users.filter((user) => user.active).length)
+/** A lista mostra só os colaboradores: admins e super admins acessam todas as telas. */
+const staffUsers = computed(() => store.users.filter((user) => user.role === 'staff'))
+const activeCount = computed(() => staffUsers.value.filter((user) => user.active).length)
 const adminCount = computed(
   () => store.users.filter((user) => user.active && user.role === 'admin').length,
 )
 
+/** Super admin não tem empresa: escolhe de qual empresa quer ver os usuários. */
+const companies = ref<Company[]>([])
+const companiesError = ref<string | null>(null)
+
+async function loadCompanies() {
+  companiesError.value = null
+  try {
+    companies.value = await companiesService.list()
+  } catch (error) {
+    companiesError.value = errorMessage(error)
+  }
+}
+
+function selectCompany(companyId: string) {
+  closeForm()
+  store.companyId = companyId || null
+  if (store.companyId) void store.loadUsers()
+  else store.users = []
+}
+
 onMounted(() => {
-  void store.loadUsers()
+  if (auth.isSuperAdmin) void loadCompanies()
+  else void store.loadUsers()
 })
+
+const screenSummary = (screens: UserScreen[]) =>
+  screens.length === ALL_SCREENS.length
+    ? 'Todas'
+    : ALL_SCREENS.filter((screen) => screens.includes(screen))
+        .map((screen) => SCREEN_LABELS[screen])
+        .join(', ')
 
 function openCreate() {
   editing.value = null
@@ -56,7 +94,13 @@ function openCreate() {
 
 function openEdit(user: CompanyUser) {
   editing.value = user
-  Object.assign(form, { name: user.name, username: user.username, password: '', role: user.role })
+  Object.assign(form, {
+    name: user.name,
+    username: user.username,
+    password: '',
+    role: user.role,
+    allowedScreens: [...user.allowedScreens],
+  })
   showForm.value = true
 }
 
@@ -69,6 +113,15 @@ function closeForm() {
 async function submit() {
   const name = form.name.trim()
   if (!name) return
+  const isStaff = form.role === 'staff'
+  if (isStaff && form.allowedScreens.length === 0) {
+    notifications.error('Libere pelo menos uma tela para o colaborador.')
+    return
+  }
+  // A API só aceita telas para colaborador; admin acessa todas.
+  const allowedScreens = isStaff
+    ? ALL_SCREENS.filter((screen) => form.allowedScreens.includes(screen))
+    : undefined
   saving.value = true
   try {
     if (editing.value) {
@@ -76,6 +129,7 @@ async function submit() {
         name,
         role: editingSelf.value ? undefined : form.role,
         password: form.password ? form.password : undefined,
+        allowedScreens,
       })
       notifications.success(`Os dados de "${name}" foram atualizados.`)
     } else {
@@ -84,6 +138,7 @@ async function submit() {
         username: form.username.trim().toLowerCase(),
         password: form.password,
         role: form.role,
+        allowedScreens,
       })
       notifications.success(`O usuário "${name}" foi cadastrado.`)
     }
@@ -122,16 +177,40 @@ function confirmDeactivate() {
     <div>
       <p class="eyebrow">PERFIS DE ACESSO</p>
       <h1>Usuários</h1>
-      <p class="muted">Cadastre quem usa o sistema e defina o perfil de cada pessoa.</p>
+      <p class="muted">Cadastre quem usa o sistema e escolha as telas de cada colaborador.</p>
     </div>
-    <button class="primary-btn" @click="openCreate"><Plus :size="18" /> Novo usuário</button>
+    <button v-if="!auth.isSuperAdmin" class="primary-btn" @click="openCreate">
+      <Plus :size="18" /> Novo usuário
+    </button>
   </div>
+  <section v-if="auth.isSuperAdmin" class="panel report-filters">
+    <div class="panel-heading">
+      <div>
+        <h2>Empresa</h2>
+        <p class="muted">Escolha a empresa para ver e editar os colaboradores dela.</p>
+      </div>
+    </div>
+    <p v-if="companiesError" class="muted">{{ companiesError }}</p>
+    <div class="filter-row">
+      <label class="field grow"
+        >Empresa<select
+          :value="store.companyId ?? ''"
+          @change="selectCompany(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">Selecione uma empresa</option>
+          <option v-for="company in companies" :key="company.id" :value="company.id">
+            {{ company.name }}{{ company.active ? '' : ' (inativa)' }}
+          </option>
+        </select></label
+      >
+    </div>
+  </section>
   <div class="summary-grid two">
     <article class="metric-card">
       <div class="metric-top">
-        <span>Usuários ativos</span><span class="metric-icon peach"><Users :size="18" /></span>
+        <span>Colaboradores ativos</span><span class="metric-icon peach"><Users :size="18" /></span>
       </div>
-      <strong>{{ activeCount }}</strong><small>Pessoas que conseguem entrar no sistema</small>
+      <strong>{{ activeCount }}</strong><small>Colaboradores que conseguem entrar no sistema</small>
     </article>
     <article class="metric-card">
       <div class="metric-top">
@@ -151,8 +230,11 @@ function confirmDeactivate() {
       usuários.
     </p>
     <p class="muted">
-      <strong>{{ ROLE_LABELS.staff }}:</strong> cadastra produtos, estoque, vendas e despesas e vê
-      os relatórios, mas não exclui vendas nem despesas e não gerencia usuários.
+      <strong>{{ ROLE_LABELS.staff }}:</strong> usa só as telas liberadas para ele, não exclui
+      vendas nem despesas e não gerencia usuários.
+    </p>
+    <p class="muted">
+      Esta lista mostra só os colaboradores. Administradores acessam todas as telas.
     </p>
   </section>
   <form v-if="showForm" class="panel inline-form" @submit.prevent="submit">
@@ -204,6 +286,16 @@ function confirmDeactivate() {
         </select></label
       >
     </div>
+    <template v-if="form.role === 'staff'">
+      <p class="muted">Telas que o colaborador pode acessar e usar:</p>
+      <div class="filter-row">
+        <label v-for="screen in ALL_SCREENS" :key="screen" class="check-field"
+          ><input v-model="form.allowedScreens" type="checkbox" :value="screen" />
+          {{ SCREEN_LABELS[screen] }}</label
+        >
+      </div>
+    </template>
+    <p v-else class="muted">Administradores acessam todas as telas.</p>
     <p v-if="editingSelf" class="muted">Você não pode alterar o seu próprio perfil.</p>
     <div class="form-actions">
       <button type="button" class="secondary-btn" :disabled="saving" @click="closeForm">
@@ -216,11 +308,14 @@ function confirmDeactivate() {
   <section class="panel table-panel">
     <div class="panel-heading">
       <div>
-        <h2>Usuários da empresa</h2>
+        <h2>Colaboradores da empresa</h2>
         <p class="muted">Usuários desativados não conseguem entrar no sistema.</p>
       </div>
     </div>
-    <div v-if="store.usersStatus === 'loading'" class="empty-state">
+    <div v-if="auth.isSuperAdmin && !store.companyId" class="empty-state">
+      <p>Escolha uma empresa para ver os colaboradores.</p>
+    </div>
+    <div v-else-if="store.usersStatus === 'loading'" class="empty-state">
       <strong>Carregando usuários...</strong>
     </div>
     <div v-else-if="store.usersStatus === 'error'" class="empty-state">
@@ -230,19 +325,20 @@ function confirmDeactivate() {
         <RefreshCw :size="14" /> Tentar de novo
       </button>
     </div>
-    <div v-else-if="store.users.length" class="table-wrap">
+    <div v-else-if="staffUsers.length" class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Nome</th>
             <th>Usuário</th>
             <th>Perfil</th>
+            <th>Telas</th>
             <th>Situação</th>
             <th>Ações</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="user in store.users" :key="user.id">
+          <tr v-for="user in staffUsers" :key="user.id">
             <td>
               <strong>{{ user.name }}</strong><small
                 v-if="user.id === auth.user?.id"
@@ -252,6 +348,7 @@ function confirmDeactivate() {
             </td>
             <td>{{ user.username }}</td>
             <td>{{ ROLE_LABELS[user.role] }}</td>
+            <td>{{ screenSummary(user.allowedScreens) }}</td>
             <td>
               <span class="status" :class="{ inactive: !user.active }">{{
                 user.active ? 'Ativo' : 'Inativo'
@@ -284,7 +381,7 @@ function confirmDeactivate() {
         </tbody>
       </table>
     </div>
-    <div v-else class="empty-state"><p>Nenhum usuário cadastrado.</p></div>
+    <div v-else class="empty-state"><p>Nenhum colaborador cadastrado.</p></div>
   </section>
   <ConfirmDialog
     :open="toDeactivate !== null"

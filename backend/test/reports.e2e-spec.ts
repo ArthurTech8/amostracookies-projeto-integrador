@@ -18,6 +18,7 @@ import { SaleItem } from '../src/modules/sales/entities/sale-item.entity';
 import { Sale } from '../src/modules/sales/entities/sale.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.enum';
 import { User } from '../src/modules/users/entities/user.entity';
+import { ALL_SCREENS, UserScreen } from '../src/modules/users/entities/user-screen.enum';
 import { InMemoryUsersRepository } from './in-memory-users.repository';
 
 const PASSWORD = 'senha-forte-1';
@@ -97,6 +98,7 @@ describe('Relatórios e filtro por período (e2e)', () => {
     return Object.assign(new User(), {
       passwordHash: PASSWORD_HASH,
       active: true,
+      allowedScreens: [...ALL_SCREENS],
       createdAt: new Date(),
       updatedAt: new Date(),
       ...data,
@@ -120,6 +122,15 @@ describe('Relatórios e filtro por período (e2e)', () => {
         name: 'Bia A',
         username: 'bia',
         role: UserRole.Staff,
+      }),
+      user({
+        id: 'aaaaaaaa-0000-4000-8000-000000000004',
+        companyId: empresaA.id,
+        company: empresaA,
+        name: 'Caio A',
+        username: 'caio',
+        role: UserRole.Staff,
+        allowedScreens: [UserScreen.Sales],
       }),
     ]);
 
@@ -184,6 +195,16 @@ describe('Relatórios e filtro por período (e2e)', () => {
       .get('/api/reports/stock')
       .set('Authorization', `Bearer ${token}`)
       .expect(403);
+  });
+
+  it('colaborador sem a tela de relatórios recebe 403', async () => {
+    const token = await tokenOf({ companySlug: 'empresa-a', username: 'caio', password: PASSWORD });
+
+    const response = await request(app.getHttpServer())
+      .get('/api/reports/stock')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+    expect(response.body).toMatchObject({ message: 'Você não tem acesso a esta tela.' });
   });
 
   it('o resumo usa a empresa do token e o período informado', async () => {

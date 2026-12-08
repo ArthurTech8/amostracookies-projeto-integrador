@@ -1,11 +1,23 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, Length } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Length,
+} from 'class-validator';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   toTrimmed,
 } from '../../../common/validation/patterns';
 import { COMPANY_ROLES, type CompanyRole } from '../entities/user-role.enum';
+import { UserScreen } from '../entities/user-screen.enum';
 
 /** O nome de usuário não pode ser alterado. */
 export class UpdateUserDto {
@@ -30,4 +42,12 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean({ message: 'O campo active deve ser verdadeiro ou falso.' })
   active?: boolean;
+
+  /** Telas liberadas para o colaborador. Não vale para admin. */
+  @IsOptional()
+  @IsArray({ message: 'As telas devem ser uma lista.' })
+  @ArrayNotEmpty({ message: 'Libere pelo menos uma tela.' })
+  @ArrayUnique({ message: 'As telas não podem se repetir.' })
+  @IsEnum(UserScreen, { each: true, message: 'Tela inválida.' })
+  allowedScreens?: UserScreen[];
 }

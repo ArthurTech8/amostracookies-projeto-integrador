@@ -13,10 +13,12 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { Screens } from '../../common/decorators/screens.decorator';
 import { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
+import { UserScreen } from '../users/entities/user-screen.enum';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { Sale } from './entities/sale.entity';
 import { SalesService } from './sales.service';
@@ -33,23 +35,27 @@ export class SalesController {
 
   /** Sem `from` e `to`, lista todas as vendas; com eles, só as do período (dois dias incluídos). */
   @Get()
+  @Screens(UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
   findAll(@CurrentUser() user: AuthUser, @Query() period: OptionalPeriodQueryDto): Promise<Sale[]> {
     return this.salesService.findAll(requireCompanyId(user), period);
   }
 
   @Get(':id')
+  @Screens(UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
   findOne(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Sale> {
     return this.salesService.findOne(requireCompanyId(user), id);
   }
 
   /** Registra a venda e baixa o estoque dos produtos. */
   @Post()
+  @Screens(UserScreen.Sales)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateSaleDto): Promise<Sale> {
     return this.salesService.create(requireCompanyId(user), user.userId, dto);
   }
 
   /** Exclui a venda e devolve o estoque dos produtos. */
   @Delete(':id')
+  @Screens(UserScreen.Sales)
   @Roles(UserRole.Admin)
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<void> {

@@ -10,8 +10,20 @@ import { hashPassword } from '../../common/utils/password';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole } from './entities/user-role.enum';
+import { ALL_SCREENS, type UserScreen } from './entities/user-screen.enum';
 import { User } from './entities/user.entity';
 import { toUserResponse, type UserResponse } from './user-response';
+
+const ADMIN_SCREENS_MESSAGE = 'Administradores acessam todas as telas.';
+
+/** Admin sempre fica com todas as telas; staff com as informadas (ou todas, no cadastro). */
+function screensFor(role: UserRole, screens: UserScreen[] | undefined): UserScreen[] {
+  if (role !== UserRole.Staff) {
+    if (screens !== undefined) throw new BadRequestException(ADMIN_SCREENS_MESSAGE);
+    return [...ALL_SCREENS];
+  }
+  return screens ?? [...ALL_SCREENS];
+}
 
 @Injectable()
 export class UsersService {
@@ -40,6 +52,7 @@ export class UsersService {
       passwordHash: await hashPassword(dto.password),
       role: dto.role,
       active: true,
+      allowedScreens: screensFor(dto.role, dto.allowedScreens),
     });
     return toUserResponse(await this.usersRepository.save(user));
   }
@@ -70,6 +83,12 @@ export class UsersService {
       if (activeAdmins <= 1) {
         throw new BadRequestException('A empresa precisa ter pelo menos um administrador ativo.');
       }
+    }
+
+    const nextRole = dto.role ?? user.role;
+    if (dto.allowedScreens !== undefined || nextRole !== user.role) {
+      // Promovido a admin: volta a ter todas as telas. Rebaixado sem lista: começa com todas.
+      user.allowedScreens = screensFor(nextRole, dto.allowedScreens);
     }
 
     if (dto.name !== undefined) user.name = dto.name;

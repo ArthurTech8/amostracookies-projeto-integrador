@@ -1,5 +1,6 @@
 import type { User } from './entities/user.entity';
 import type { UserRole } from './entities/user-role.enum';
+import type { UserScreen } from './entities/user-screen.enum';
 
 /** Formato de usuário devolvido pela API. Nunca inclui o hash da senha. */
 export interface UserResponse {
@@ -9,6 +10,7 @@ export interface UserResponse {
   username: string;
   role: UserRole;
   active: boolean;
+  allowedScreens: UserScreen[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -21,6 +23,7 @@ export function toUserResponse(user: User): UserResponse {
     username: user.username,
     role: user.role,
     active: user.active,
+    allowedScreens: user.allowedScreens,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };

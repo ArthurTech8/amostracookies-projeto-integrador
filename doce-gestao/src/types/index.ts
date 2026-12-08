@@ -15,12 +15,24 @@ export type ProductInput = Omit<Product, 'id'>
 
 export type UserRole = 'super_admin' | 'admin' | 'staff'
 
+/** Telas que podem ser liberadas para um colaborador. Admins acessam todas. */
+export type UserScreen = 'dashboard' | 'products' | 'sales' | 'expenses' | 'reports'
+
+/** Empresa, como listada para o super admin. */
+export interface Company {
+  id: string
+  name: string
+  slug: string
+  active: boolean
+}
+
 /** Usuário logado, como devolvido por /auth/login e /auth/me. */
 export interface AuthProfile {
   id: string
   name: string
   username: string
   role: UserRole
+  allowedScreens: UserScreen[]
   company: { id: string; name: string; slug: string } | null
 }
 
@@ -34,6 +46,7 @@ export interface CompanyUser {
   username: string
   role: CompanyRole
   active: boolean
+  allowedScreens: UserScreen[]
 }
 
 /** Dados para cadastrar um usuário. O nome de usuário é salvo em minúsculas pela API. */
@@ -42,6 +55,8 @@ export interface UserCreateInput {
   username: string
   password: string
   role: CompanyRole
+  /** Só para colaborador; sem a lista, a API libera todas as telas. */
+  allowedScreens?: UserScreen[]
 }
 
 /** Campos que podem ser alterados. O nome de usuário não muda depois do cadastro. */
@@ -50,6 +65,8 @@ export interface UserUpdateInput {
   password?: string
   role?: CompanyRole
   active?: boolean
+  /** Só para colaborador (a API recusa para admin). */
+  allowedScreens?: UserScreen[]
 }
 
 /** Categorias aceitas pela API de despesas. */

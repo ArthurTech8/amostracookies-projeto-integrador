@@ -16,6 +16,7 @@ import { Product } from '../src/modules/products/entities/product.entity';
 import { ProductsModule } from '../src/modules/products/products.module';
 import { UserRole } from '../src/modules/users/entities/user-role.enum';
 import { User } from '../src/modules/users/entities/user.entity';
+import { ALL_SCREENS } from '../src/modules/users/entities/user-screen.enum';
 import { InMemoryUsersRepository } from './in-memory-users.repository';
 
 const PASSWORD = 'senha-forte-1';
@@ -122,6 +123,7 @@ describe('Código de barras dos produtos (e2e)', () => {
     return Object.assign(new User(), {
       passwordHash: PASSWORD_HASH,
       active: true,
+      allowedScreens: [...ALL_SCREENS],
       role: UserRole.Staff,
       createdAt: new Date(),
       updatedAt: new Date(),

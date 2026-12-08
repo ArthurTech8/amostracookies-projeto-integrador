@@ -14,9 +14,11 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { Screens } from '../../common/decorators/screens.decorator';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
+import { UserScreen } from '../users/entities/user-screen.enum';
 import { BarcodeQueryDto } from './dto/barcode-query.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { StockEntryDto } from './dto/stock-entry.dto';
@@ -35,6 +37,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @Screens(UserScreen.Products, UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
   findAll(@CurrentUser() user: AuthUser): Promise<Product[]> {
     return this.productsService.findAll(requireCompanyId(user));
   }
@@ -45,21 +48,25 @@ export class ProductsController {
    * Declarada antes de `:id` para a rota não ser tratada como um id.
    */
   @Get('by-barcode')
+  @Screens(UserScreen.Products, UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
   findByBarcode(@CurrentUser() user: AuthUser, @Query() query: BarcodeQueryDto): Promise<Product> {
     return this.productsService.findByBarcode(requireCompanyId(user), query.code);
   }
 
   @Get(':id')
+  @Screens(UserScreen.Products, UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
   findOne(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Product> {
     return this.productsService.findOne(requireCompanyId(user), id);
   }
 
   @Post()
+  @Screens(UserScreen.Products)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateProductDto): Promise<Product> {
     return this.productsService.create(requireCompanyId(user), dto);
   }
 
   @Patch(':id')
+  @Screens(UserScreen.Products)
   update(
     @CurrentUser() user: AuthUser,
     @Param('id', uuidPipe) id: string,
@@ -70,12 +77,14 @@ export class ProductsController {
 
   /** Desativa o produto (não apaga do banco). */
   @Delete(':id')
+  @Screens(UserScreen.Products)
   remove(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Product> {
     return this.productsService.deactivate(requireCompanyId(user), id);
   }
 
   /** Entrada de estoque: soma `quantity` unidades ao produto. */
   @Post(':id/stock-entries')
+  @Screens(UserScreen.Products)
   @HttpCode(HttpStatus.OK)
   addStock(
     @CurrentUser() user: AuthUser,
