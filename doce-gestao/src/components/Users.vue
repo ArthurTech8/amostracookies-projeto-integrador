@@ -47,7 +47,7 @@ const toggling = ref(false)
 
 /** O próprio admin não pode se rebaixar nem se desativar (regra da API). */
 const editingSelf = computed(() => editing.value?.id === auth.user?.id)
-/** A lista mostra só os colaboradores: admins e super admins acessam todas as telas. */
+/** Colaboradores da empresa (admins acessam todas as telas e são contados à parte). */
 const staffUsers = computed(() => store.users.filter((user) => user.role === 'staff'))
 const activeCount = computed(() => staffUsers.value.filter((user) => user.active).length)
 const adminCount = computed(
@@ -187,7 +187,7 @@ function confirmDeactivate() {
     <div class="panel-heading">
       <div>
         <h2>Empresa</h2>
-        <p class="muted">Escolha a empresa para ver e editar os colaboradores dela.</p>
+        <p class="muted">Escolha a empresa para ver e editar os usuários dela.</p>
       </div>
     </div>
     <p v-if="companiesError" class="muted">{{ companiesError }}</p>
@@ -232,9 +232,6 @@ function confirmDeactivate() {
     <p class="muted">
       <strong>{{ ROLE_LABELS.staff }}:</strong> usa só as telas liberadas para ele, não exclui
       vendas nem despesas e não gerencia usuários.
-    </p>
-    <p class="muted">
-      Esta lista mostra só os colaboradores. Administradores acessam todas as telas.
     </p>
   </section>
   <form v-if="showForm" class="panel inline-form" @submit.prevent="submit">
@@ -308,12 +305,12 @@ function confirmDeactivate() {
   <section class="panel table-panel">
     <div class="panel-heading">
       <div>
-        <h2>Colaboradores da empresa</h2>
+        <h2>Usuários da empresa</h2>
         <p class="muted">Usuários desativados não conseguem entrar no sistema.</p>
       </div>
     </div>
     <div v-if="auth.isSuperAdmin && !store.companyId" class="empty-state">
-      <p>Escolha uma empresa para ver os colaboradores.</p>
+      <p>Escolha uma empresa para ver os usuários.</p>
     </div>
     <div v-else-if="store.usersStatus === 'loading'" class="empty-state">
       <strong>Carregando usuários...</strong>
@@ -325,7 +322,7 @@ function confirmDeactivate() {
         <RefreshCw :size="14" /> Tentar de novo
       </button>
     </div>
-    <div v-else-if="staffUsers.length" class="table-wrap">
+    <div v-else-if="store.users.length" class="table-wrap">
       <table>
         <thead>
           <tr>
@@ -338,7 +335,7 @@ function confirmDeactivate() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="user in staffUsers" :key="user.id">
+          <tr v-for="user in store.users" :key="user.id">
             <td>
               <strong>{{ user.name }}</strong><small
                 v-if="user.id === auth.user?.id"
@@ -348,7 +345,7 @@ function confirmDeactivate() {
             </td>
             <td>{{ user.username }}</td>
             <td>{{ ROLE_LABELS[user.role] }}</td>
-            <td>{{ screenSummary(user.allowedScreens) }}</td>
+            <td>{{ user.role === 'admin' ? 'Todas' : screenSummary(user.allowedScreens) }}</td>
             <td>
               <span class="status" :class="{ inactive: !user.active }">{{
                 user.active ? 'Ativo' : 'Inativo'
@@ -381,7 +378,7 @@ function confirmDeactivate() {
         </tbody>
       </table>
     </div>
-    <div v-else class="empty-state"><p>Nenhum colaborador cadastrado.</p></div>
+    <div v-else class="empty-state"><p>Nenhum usuário cadastrado.</p></div>
   </section>
   <ConfirmDialog
     :open="toDeactivate !== null"
