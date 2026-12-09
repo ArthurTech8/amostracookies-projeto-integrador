@@ -11,6 +11,7 @@ import { AuthModule } from '../src/modules/auth/auth.module';
 import { Company } from '../src/modules/companies/entities/company.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.enum';
 import { User } from '../src/modules/users/entities/user.entity';
+import { ALL_SCREENS } from '../src/modules/users/entities/user-screen.enum';
 import { UsersModule } from '../src/modules/users/users.module';
 import { InMemoryUsersRepository } from './in-memory-users.repository';
 
@@ -25,6 +26,7 @@ function user(data: Partial<User>): User {
   return Object.assign(new User(), {
     passwordHash: PASSWORD_HASH,
     active: true,
+    allowedScreens: [...ALL_SCREENS],
     createdAt: new Date(),
     updatedAt: new Date(),
     ...data,

@@ -1,5 +1,16 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsString, Length, Matches } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+} from 'class-validator';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -10,6 +21,7 @@ import {
   USERNAME_PATTERN,
 } from '../../../common/validation/patterns';
 import { COMPANY_ROLES, type CompanyRole } from '../entities/user-role.enum';
+import { UserScreen } from '../entities/user-screen.enum';
 
 export class CreateUserDto {
   /** Nome de exibição. */
@@ -39,4 +51,12 @@ export class CreateUserDto {
   /** `admin` ou `staff`. */
   @IsIn(COMPANY_ROLES, { message: 'O papel deve ser admin ou staff.' })
   role!: CompanyRole;
+
+  /** Telas liberadas para o colaborador. Não vale para admin. */
+  @IsOptional()
+  @IsArray({ message: 'As telas devem ser uma lista.' })
+  @ArrayNotEmpty({ message: 'Libere pelo menos uma tela.' })
+  @ArrayUnique({ message: 'As telas não podem se repetir.' })
+  @IsEnum(UserScreen, { each: true, message: 'Tela inválida.' })
+  allowedScreens?: UserScreen[];
 }

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { authService, type LoginPayload } from '../services/auth.service'
 import { ApiError, onUnauthorized, tokenStorage } from '../services/http'
-import type { AuthProfile } from '../types'
+import type { AuthProfile, Section, UserScreen } from '../types'
 
 type AuthStatus = 'checking' | 'authenticated' | 'anonymous'
 
@@ -15,6 +15,20 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => status.value === 'authenticated')
   /** Admin da empresa: gerencia usuários e exclui vendas e despesas (regras da API). */
   const isAdmin = computed(() => user.value?.role === 'admin')
+  /** Super admin da plataforma: não tem empresa, só gerencia usuários das empresas. */
+  const isSuperAdmin = computed(() => user.value?.role === 'super_admin')
+
+  /** Tela de negócio liberada: admin acessa todas; colaborador, as da lista. */
+  function hasScreen(screen: UserScreen): boolean {
+    if (!user.value || isSuperAdmin.value) return false
+    return isAdmin.value || user.value.allowedScreens.includes(screen)
+  }
+
+  /** Se a seção do menu pode ser aberta. A API aplica as mesmas regras. */
+  function canAccess(section: Section): boolean {
+    if (section === 'users') return isAdmin.value || isSuperAdmin.value
+    return hasScreen(section === 'product-form' ? 'products' : section)
+  }
 
   function clearSession(message: string | null = null) {
     tokenStorage.clear()
@@ -79,6 +93,9 @@ export const useAuthStore = defineStore('auth', () => {
     sessionMessage,
     isAuthenticated,
     isAdmin,
+    isSuperAdmin,
+    hasScreen,
+    canAccess,
     init,
     refreshProfile,
     login,

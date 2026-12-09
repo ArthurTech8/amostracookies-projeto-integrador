@@ -141,6 +141,7 @@ describe('AuthService', () => {
       userId: 'user-1',
       companyId: 'company-a',
       role: UserRole.Admin,
+      allowedScreens: [],
     });
 
     expect(profile.username).toBe('ana');

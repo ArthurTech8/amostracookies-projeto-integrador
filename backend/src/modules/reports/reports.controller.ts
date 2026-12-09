@@ -2,10 +2,12 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { Screens } from '../../common/decorators/screens.decorator';
 import { PeriodQueryDto } from '../../common/dto/period-query.dto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
+import { UserScreen } from '../users/entities/user-screen.enum';
 import {
   ExpenseCategoryReportItemDto,
   PaymentMethodReportItemDto,
@@ -28,6 +30,7 @@ export class ReportsController {
 
   /** Faturamento, custos, despesas e lucro do período. */
   @Get('summary')
+  @Screens(UserScreen.Reports)
   getSummary(
     @CurrentUser() user: AuthUser,
     @Query() period: PeriodQueryDto,
@@ -37,6 +40,7 @@ export class ReportsController {
 
   /** Vendas por produto no período, dos mais vendidos para os menos vendidos. */
   @Get('products')
+  @Screens(UserScreen.Reports)
   getProductSales(
     @CurrentUser() user: AuthUser,
     @Query() period: PeriodQueryDto,
@@ -46,6 +50,7 @@ export class ReportsController {
 
   /** Despesas por categoria no período. */
   @Get('expenses-by-category')
+  @Screens(UserScreen.Reports)
   getExpensesByCategory(
     @CurrentUser() user: AuthUser,
     @Query() period: PeriodQueryDto,
@@ -55,6 +60,7 @@ export class ReportsController {
 
   /** Vendas por forma de pagamento no período. */
   @Get('sales-by-payment-method')
+  @Screens(UserScreen.Reports)
   getSalesByPaymentMethod(
     @CurrentUser() user: AuthUser,
     @Query() period: PeriodQueryDto,
@@ -64,6 +70,7 @@ export class ReportsController {
 
   /** Estoque atual dos produtos ativos, com custo parado e alerta de estoque mínimo. */
   @Get('stock')
+  @Screens(UserScreen.Reports)
   getStock(@CurrentUser() user: AuthUser): Promise<StockReportDto> {
     return this.reportsService.getStock(requireCompanyId(user));
   }

@@ -14,10 +14,12 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { Screens } from '../../common/decorators/screens.decorator';
 import { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
+import { UserScreen } from '../users/entities/user-screen.enum';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { Expense } from './entities/expense.entity';
@@ -35,6 +37,7 @@ export class ExpensesController {
 
   /** Sem `from` e `to`, lista todas as despesas; com eles, só as do período (dois dias incluídos). */
   @Get()
+  @Screens(UserScreen.Expenses, UserScreen.Dashboard, UserScreen.Reports)
   findAll(
     @CurrentUser() user: AuthUser,
     @Query() period: OptionalPeriodQueryDto,
@@ -43,16 +46,19 @@ export class ExpensesController {
   }
 
   @Get(':id')
+  @Screens(UserScreen.Expenses, UserScreen.Dashboard, UserScreen.Reports)
   findOne(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Expense> {
     return this.expensesService.findOne(requireCompanyId(user), id);
   }
 
   @Post()
+  @Screens(UserScreen.Expenses)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateExpenseDto): Promise<Expense> {
     return this.expensesService.create(requireCompanyId(user), user.userId, dto);
   }
 
   @Patch(':id')
+  @Screens(UserScreen.Expenses)
   @Roles(UserRole.Admin)
   update(
     @CurrentUser() user: AuthUser,
@@ -63,6 +69,7 @@ export class ExpensesController {
   }
 
   @Delete(':id')
+  @Screens(UserScreen.Expenses)
   @Roles(UserRole.Admin)
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<void> {

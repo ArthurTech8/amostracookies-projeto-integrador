@@ -9,14 +9,13 @@ import Expenses from './components/Expenses.vue'
 import Sales from './components/Sales.vue'
 import Reports from './components/Reports.vue'
 import Users from './components/Users.vue'
-import type { Product, Section } from './types'
+import type { Product, Section, UserScreen } from './types'
 import { ROLE_LABELS, todayISO } from './utils/format'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useConfectioneryStore } from './stores/confectionery'
 import { useUsersStore } from './stores/users'
 
-const current = ref<Section>('dashboard')
 const editingProduct = ref<Product | null>(null)
 const mobileMenu = ref(false)
 const auth = useAuthStore()
@@ -24,11 +23,18 @@ const store = useConfectioneryStore()
 const usersStore = useUsersStore()
 const router = useRouter()
 
-// O layout só abre com sessão válida (guarda do router): busca os dados da empresa.
+/** Ordem do menu: o painel abre na primeira tela liberada. */
+const MENU_ORDER: Section[] = ['dashboard', 'products', 'sales', 'expenses', 'reports', 'users']
+const firstSection = () => MENU_ORDER.find((section) => auth.canAccess(section)) ?? null
+const current = ref<Section | null>(firstSection())
+
+// O layout só abre com sessão válida (guarda do router): busca só os dados das telas
+// liberadas, com as mesmas regras de leitura da API (senão ela responde 403).
+const canRead = (...screens: UserScreen[]) => screens.some((screen) => auth.hasScreen(screen))
 onMounted(() => {
-  void store.loadProducts()
-  void store.loadExpenses()
-  void store.loadSales()
+  if (canRead('products', 'sales', 'dashboard', 'reports')) void store.loadProducts()
+  if (canRead('expenses', 'dashboard', 'reports')) void store.loadExpenses()
+  if (canRead('sales', 'dashboard', 'reports')) void store.loadSales()
 })
 
 /**
@@ -47,32 +53,35 @@ watch(
   },
 )
 
-/** Perdeu o perfil de admin (ex.: rebaixado por outro admin) estando na tela de Usuários. */
+/**
+ * O perfil mudou (ex.: rebaixado ou com telas retiradas por um admin) e a tela atual
+ * deixou de ser permitida: vai para a primeira tela liberada.
+ */
 watch(
-  () => auth.isAdmin,
-  (admin) => {
-    if (!admin && current.value === 'users') current.value = 'dashboard'
+  () => auth.user,
+  () => {
+    if (current.value !== null && !auth.canAccess(current.value)) current.value = firstSection()
   },
 )
 
 function logout() {
   auth.logout()
 }
-const pageTitle = computed(
-  () =>
-    ({
-      dashboard: 'Visão geral',
-      products: 'Produtos e estoque',
-      'product-form': editingProduct.value ? 'Editar produto' : 'Cadastrar produto',
-      expenses: 'Despesas',
-      sales: 'Vendas',
-      reports: 'Relatórios',
-      users: 'Usuários',
-    })[current.value],
+const pageTitle = computed(() =>
+  current.value === null
+    ? 'Sem acesso'
+    : {
+        dashboard: 'Visão geral',
+        products: 'Produtos e estoque',
+        'product-form': editingProduct.value ? 'Editar produto' : 'Cadastrar produto',
+        expenses: 'Despesas',
+        sales: 'Vendas',
+        reports: 'Relatórios',
+        users: 'Usuários',
+      }[current.value],
 )
 function navigate(section: Section) {
-  // Tela de usuários é só de admin.
-  if (section === 'users' && !auth.isAdmin) return
+  if (!auth.canAccess(section)) return
   if (section === 'product-form') editingProduct.value = null
   current.value = section
   mobileMenu.value = false
@@ -118,7 +127,11 @@ function editProduct(product: Product | null) {
         <Expenses v-else-if="current === 'expenses'" />
         <Sales v-else-if="current === 'sales'" />
         <Reports v-else-if="current === 'reports'" />
-        <Users v-else-if="current === 'users' && auth.isAdmin" />
+        <Users v-else-if="current === 'users' && auth.canAccess('users')" />
+        <section v-else class="panel empty-state">
+          <strong>Nenhuma tela liberada</strong>
+          <p>Peça a um administrador para liberar as telas que você precisa usar.</p>
+        </section>
         <footer class="app-footer">
           <span>♡</span> Doce Gestão — mais organização para adoçar seus resultados.
         </footer>

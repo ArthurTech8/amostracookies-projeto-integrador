@@ -6,6 +6,7 @@ import { IsNull, Repository } from 'typeorm';
 import type { AuthUser, JwtPayload } from '../../common/types/auth-user';
 import { verifyPassword } from '../../common/utils/password';
 import { UserRole } from '../users/entities/user-role.enum';
+import type { UserScreen } from '../users/entities/user-screen.enum';
 import { User } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 
@@ -22,6 +23,8 @@ export interface AuthProfile {
   name: string;
   username: string;
   role: UserRole;
+  /** Telas liberadas (para staff; admins acessam todas). */
+  allowedScreens: UserScreen[];
   company: { id: string; name: string; slug: string } | null;
 }
 
@@ -36,6 +39,7 @@ function toAuthProfile(user: User): AuthProfile {
     name: user.name,
     username: user.username,
     role: user.role,
+    allowedScreens: user.allowedScreens,
     company: user.company
       ? { id: user.company.id, name: user.company.name, slug: user.company.slug }
       : null,
@@ -68,6 +72,7 @@ export class AuthService {
         passwordHash: true,
         role: true,
         active: true,
+        allowedScreens: true,
         company: { id: true, name: true, slug: true, active: true },
       },
     });

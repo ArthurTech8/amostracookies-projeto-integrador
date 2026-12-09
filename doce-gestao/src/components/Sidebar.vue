@@ -13,14 +13,13 @@ import {
   Users,
 } from 'lucide-vue-next'
 
-defineProps<{ current: Section }>()
+defineProps<{ current: Section | null }>()
 const emit = defineEmits<{ navigate: [section: Section] }>()
 const auth = useAuthStore()
 const allLinks: {
   id: Section
   label: string
   icon: typeof LayoutDashboard
-  adminOnly?: boolean
 }[] = [
   { id: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
   { id: 'products', label: 'Produtos e estoque', icon: Package },
@@ -28,10 +27,10 @@ const allLinks: {
   { id: 'expenses', label: 'Despesas', icon: ReceiptText },
   { id: 'sales', label: 'Vendas', icon: ShoppingCart },
   { id: 'reports', label: 'Relatórios', icon: ChartNoAxesCombined },
-  { id: 'users', label: 'Usuários', icon: Users, adminOnly: true },
+  { id: 'users', label: 'Usuários', icon: Users },
 ]
-/** Links só de admin ficam escondidos para colaboradores (a API também recusa). */
-const links = computed(() => allLinks.filter((link) => !link.adminOnly || auth.isAdmin))
+/** Só aparecem as telas liberadas para o perfil e para o usuário (a API também recusa). */
+const links = computed(() => allLinks.filter((link) => auth.canAccess(link.id)))
 </script>
 
 <template>

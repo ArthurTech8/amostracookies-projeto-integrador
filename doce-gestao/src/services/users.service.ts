@@ -17,6 +17,7 @@ function toUser(api: ApiUser): CompanyUser {
     // A API só devolve usuários da empresa, que nunca são super admin.
     role: api.role === 'admin' ? 'admin' : 'staff',
     active: api.active,
+    allowedScreens: api.allowedScreens,
   }
 }
 
@@ -27,6 +28,7 @@ function toCreatePayload(input: UserCreateInput): UserCreateInput {
     username: input.username,
     password: input.password,
     role: input.role,
+    ...(input.allowedScreens !== undefined ? { allowedScreens: input.allowedScreens } : {}),
   }
 }
 
@@ -36,18 +38,31 @@ function toUpdatePayload(input: UserUpdateInput): UserUpdateInput {
   if (input.password !== undefined) payload.password = input.password
   if (input.role !== undefined) payload.role = input.role
   if (input.active !== undefined) payload.active = input.active
+  if (input.allowedScreens !== undefined) payload.allowedScreens = input.allowedScreens
   return payload
 }
 
-/** Usuários da empresa logada. Só admin acessa (regra da API). */
+/**
+ * Sem `companyId`: usuários da empresa logada (só admin, regra da API).
+ * Com `companyId`: usuários da empresa escolhida pelo super admin.
+ */
+function basePath(companyId: string | null): string {
+  return companyId ? `/companies/${companyId}/users` : '/users'
+}
+
 export const usersService = {
-  async list(): Promise<CompanyUser[]> {
-    return (await http.get<ApiUser[]>('/users')).map(toUser)
+  async list(companyId: string | null = null): Promise<CompanyUser[]> {
+    return (await http.get<ApiUser[]>(basePath(companyId))).map(toUser)
   },
+  /** Só admin da empresa cadastra usuários. */
   async create(input: UserCreateInput): Promise<CompanyUser> {
     return toUser(await http.post<ApiUser>('/users', toCreatePayload(input)))
   },
-  async update(id: string, input: UserUpdateInput): Promise<CompanyUser> {
-    return toUser(await http.patch<ApiUser>(`/users/${id}`, toUpdatePayload(input)))
+  async update(
+    id: string,
+    input: UserUpdateInput,
+    companyId: string | null = null,
+  ): Promise<CompanyUser> {
+    return toUser(await http.patch<ApiUser>(`${basePath(companyId)}/${id}`, toUpdatePayload(input)))
   },
 }
