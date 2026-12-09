@@ -25,8 +25,8 @@ const router = useRouter()
 
 /** Ordem do menu: o painel abre na primeira tela liberada. */
 const MENU_ORDER: Section[] = ['dashboard', 'products', 'sales', 'expenses', 'reports', 'users']
-const firstSection = MENU_ORDER.find((section) => auth.canAccess(section))
-const current = ref<Section | null>(firstSection ?? null)
+const firstSection = () => MENU_ORDER.find((section) => auth.canAccess(section)) ?? null
+const current = ref<Section | null>(firstSection())
 
 // O layout só abre com sessão válida (guarda do router): busca só os dados das telas
 // liberadas, com as mesmas regras de leitura da API (senão ela responde 403).
@@ -50,6 +50,17 @@ watch(
     store.resetSales()
     usersStore.resetUsers()
     void router.replace({ name: 'login' })
+  },
+)
+
+/**
+ * O perfil mudou (ex.: rebaixado ou com telas retiradas por um admin) e a tela atual
+ * deixou de ser permitida: vai para a primeira tela liberada.
+ */
+watch(
+  () => auth.user,
+  () => {
+    if (current.value !== null && !auth.canAccess(current.value)) current.value = firstSection()
   },
 )
 

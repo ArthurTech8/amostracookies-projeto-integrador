@@ -62,6 +62,19 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Atualiza nome e perfil de quem está logado (ex.: após editar o próprio usuário
+   * ou após a API responder 403 porque outro admin mudou o perfil).
+   */
+  async function refreshProfile() {
+    if (status.value !== 'authenticated') return
+    try {
+      user.value = await authService.me()
+    } catch {
+      // 401 já encerra a sessão pelo onUnauthorized; outros erros mantêm o perfil atual.
+    }
+  }
+
   async function login(payload: LoginPayload) {
     const response = await authService.login(payload)
     tokenStorage.set(response.accessToken)
@@ -84,6 +97,7 @@ export const useAuthStore = defineStore('auth', () => {
     hasScreen,
     canAccess,
     init,
+    refreshProfile,
     login,
     logout,
   }
