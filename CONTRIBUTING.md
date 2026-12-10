@@ -92,6 +92,12 @@ modules/products/
 - **Erros**: use as exceções do NestJS (`NotFoundException`, `BadRequestException` etc.) com mensagem em português.
 - **Rotas REST** no plural e em inglês: `GET /products`, `POST /sales`, `PATCH /products/:id`, `DELETE /expenses/:id`. Prefixo global `/api`.
 - Documente os endpoints com `@nestjs/swagger` (disponível em `/api/docs` em desenvolvimento).
+- **Injeção de dependência é prioritária**: não duplique código nem funções do projeto. Antes de escrever uma lógica, procure se ela já existe em um service, guard, pipe ou utilitário e reutilize-a pela injeção de dependência do NestJS (provider registrado no módulo e recebido no construtor, `@InjectRepository`, `ConfigService`, `APP_GUARD` etc.). Lógica usada em mais de um lugar vira um provider injetável em `common/` ou no módulo dono do recurso, exportado para quem precisar. Não instancie com `new` o que pode ser injetado.
+  Exceções (não force a injeção quando ela só deixaria o código maior):
+  - **Operações na mesma transação**: use o `manager` da transação em vez de injetar o service de outro módulo. Ex.: a venda baixa o estoque pelo `manager`, sem `ProductsService`; a empresa cria o primeiro admin pelo `manager`, sem `UsersService`.
+  - **Configuração compartilhada com os testes e2e**: o que está em `app.setup.ts` (como o `ValidationPipe` global) continua lá, para a API e os testes usarem a mesma configuração.
+  - **Scripts de CLI** (`data-source.ts`, migrations e seeds): rodam fora do container do Nest e podem ler `process.env` e instanciar classes diretamente.
+  - **Funções simples e puras** (sem estado, sem banco e sem configuração, como `requireCompanyId` e os utilitários de `validation/`): continuam como funções importadas, compartilhadas em vez de copiadas. Não as transforme em provider.
 
 ## 5. Frontend (Vue 3)
 
