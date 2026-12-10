@@ -1,5 +1,5 @@
 import { IsNull, type FindManyOptions } from 'typeorm';
-import { hashPassword } from '../../common/utils/password';
+import { DEFAULT_BCRYPT_COST, hashPassword } from '../../common/utils/password';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -60,6 +60,7 @@ export function readSuperAdminInput(env: Record<string, string | undefined>): Su
 export async function ensureSuperAdmin(
   usersRepository: SuperAdminStore,
   input: SuperAdminInput,
+  bcryptCost: number = DEFAULT_BCRYPT_COST,
 ): Promise<EnsureSuperAdminResult> {
   const exists = await usersRepository.exists({
     where: { username: input.username, companyId: IsNull() },
@@ -71,7 +72,7 @@ export async function ensureSuperAdmin(
       companyId: null,
       name: input.name,
       username: input.username,
-      passwordHash: await hashPassword(input.password),
+      passwordHash: await hashPassword(input.password, bcryptCost),
       role: UserRole.SuperAdmin,
       active: true,
     }),

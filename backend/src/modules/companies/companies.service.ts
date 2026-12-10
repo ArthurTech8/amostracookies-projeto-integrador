@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
-import { hashPassword } from '../../common/utils/password';
+import { PasswordService } from '../../common/password/password.service';
 import { UserRole } from '../users/entities/user-role.enum';
 import { User } from '../users/entities/user.entity';
 import { toUserResponse, type UserResponse } from '../users/user-response';
@@ -33,6 +33,7 @@ export class CompaniesService {
   constructor(
     @InjectRepository(Company) private readonly companiesRepository: Repository<Company>,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly passwordService: PasswordService,
   ) {}
 
   /** Cria a empresa e o primeiro administrador na mesma transação. */
@@ -41,7 +42,7 @@ export class CompaniesService {
       throw new ConflictException(DUPLICATE_SLUG);
     }
 
-    const passwordHash = await hashPassword(dto.admin.password);
+    const passwordHash = await this.passwordService.hash(dto.admin.password);
 
     try {
       return await this.dataSource.transaction(async (manager) => {

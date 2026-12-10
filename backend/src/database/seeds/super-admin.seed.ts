@@ -1,3 +1,4 @@
+import { validateEnv } from '../../config/env.validation';
 import { User } from '../../modules/users/entities/user.entity';
 import { AppDataSource } from '../data-source';
 import { ensureSuperAdmin, readSuperAdminInput } from './ensure-super-admin';
@@ -7,7 +8,11 @@ async function run(): Promise<void> {
   const input = readSuperAdminInput(process.env);
   await AppDataSource.initialize();
   try {
-    const result = await ensureSuperAdmin(AppDataSource.getRepository(User), input);
+    const result = await ensureSuperAdmin(
+      AppDataSource.getRepository(User),
+      input,
+      validateEnv(process.env).BCRYPT_COST,
+    );
     console.log(
       result === 'created'
         ? `Super admin "${input.username}" criado.`
