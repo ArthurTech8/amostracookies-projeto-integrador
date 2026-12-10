@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
@@ -14,6 +13,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Screens } from '../../common/decorators/screens.decorator';
+import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
@@ -22,8 +22,6 @@ import { UserScreen } from '../users/entities/user-screen.enum';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { Sale } from './entities/sale.entity';
 import { SalesService } from './sales.service';
-
-const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
 /** Vendas da empresa do token. Admins e colaboradores registram; só admins excluem. */
 @ApiTags('sales')
@@ -42,7 +40,7 @@ export class SalesController {
 
   @Get(':id')
   @Screens(UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
-  findOne(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Sale> {
+  findOne(@CurrentUser() user: AuthUser, @Param('id', ParseUuidPipe) id: string): Promise<Sale> {
     return this.salesService.findOne(requireCompanyId(user), id);
   }
 
@@ -58,7 +56,7 @@ export class SalesController {
   @Screens(UserScreen.Sales)
   @Roles(UserRole.Admin)
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<void> {
+  remove(@CurrentUser() user: AuthUser, @Param('id', ParseUuidPipe) id: string): Promise<void> {
     return this.salesService.remove(requireCompanyId(user), id);
   }
 }

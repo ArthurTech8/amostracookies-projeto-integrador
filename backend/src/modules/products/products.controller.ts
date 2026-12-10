@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -15,6 +14,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Screens } from '../../common/decorators/screens.decorator';
+import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import type { AuthUser } from '../../common/types/auth-user';
 import { requireCompanyId } from '../../common/utils/require-company-id';
 import { UserRole } from '../users/entities/user-role.enum';
@@ -25,8 +25,6 @@ import { StockEntryDto } from './dto/stock-entry.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Product } from './entities/product.entity';
 import { ProductsService } from './products.service';
-
-const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
 /** Catálogo e estoque da empresa do token. Admins e colaboradores. */
 @ApiTags('products')
@@ -55,7 +53,7 @@ export class ProductsController {
 
   @Get(':id')
   @Screens(UserScreen.Products, UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
-  findOne(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Product> {
+  findOne(@CurrentUser() user: AuthUser, @Param('id', ParseUuidPipe) id: string): Promise<Product> {
     return this.productsService.findOne(requireCompanyId(user), id);
   }
 
@@ -69,7 +67,7 @@ export class ProductsController {
   @Screens(UserScreen.Products)
   update(
     @CurrentUser() user: AuthUser,
-    @Param('id', uuidPipe) id: string,
+    @Param('id', ParseUuidPipe) id: string,
     @Body() dto: UpdateProductDto,
   ): Promise<Product> {
     return this.productsService.update(requireCompanyId(user), id, dto);
@@ -78,7 +76,7 @@ export class ProductsController {
   /** Desativa o produto (não apaga do banco). */
   @Delete(':id')
   @Screens(UserScreen.Products)
-  remove(@CurrentUser() user: AuthUser, @Param('id', uuidPipe) id: string): Promise<Product> {
+  remove(@CurrentUser() user: AuthUser, @Param('id', ParseUuidPipe) id: string): Promise<Product> {
     return this.productsService.deactivate(requireCompanyId(user), id);
   }
 
@@ -88,7 +86,7 @@ export class ProductsController {
   @HttpCode(HttpStatus.OK)
   addStock(
     @CurrentUser() user: AuthUser,
-    @Param('id', uuidPipe) id: string,
+    @Param('id', ParseUuidPipe) id: string,
     @Body() dto: StockEntryDto,
   ): Promise<Product> {
     return this.productsService.addStock(requireCompanyId(user), id, dto.quantity);
