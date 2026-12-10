@@ -1,5 +1,10 @@
+import { DEFAULT_BCRYPT_COST } from '../common/utils/password';
+
 const DURATION_PATTERN = /^(\d+)(s|m|h|d)$/;
 const DURATION_UNITS_IN_SECONDS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
+const BCRYPT_COST_MIN = 4;
+const BCRYPT_COST_MAX = 15;
+const BCRYPT_COST_MIN_PRODUCTION = 10;
 
 export interface Env {
   NODE_ENV: string;
@@ -9,6 +14,8 @@ export interface Env {
   JWT_EXPIRES_IN_SECONDS: number;
   PORT: number;
   CORS_ORIGINS: string[];
+  /** Custo do bcrypt (cada +1 dobra o tempo do hash). */
+  BCRYPT_COST: number;
 }
 
 export class EnvValidationError extends Error {}
@@ -69,17 +76,32 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     .map((origin) => origin.trim())
     .filter((origin) => origin !== '');
 
+  const nodeEnv = readString(raw, 'NODE_ENV') ?? 'development';
+  const bcryptCost = Number(readString(raw, 'BCRYPT_COST') ?? DEFAULT_BCRYPT_COST);
+  if (
+    !Number.isInteger(bcryptCost) ||
+    bcryptCost < BCRYPT_COST_MIN ||
+    bcryptCost > BCRYPT_COST_MAX
+  ) {
+    errors.push(
+      `BCRYPT_COST deve ser um número inteiro entre ${BCRYPT_COST_MIN} e ${BCRYPT_COST_MAX}.`,
+    );
+  } else if (nodeEnv === 'production' && bcryptCost < BCRYPT_COST_MIN_PRODUCTION) {
+    errors.push(`BCRYPT_COST deve ser pelo menos ${BCRYPT_COST_MIN_PRODUCTION} em produção.`);
+  }
+
   if (errors.length > 0) {
     throw new EnvValidationError(`Configuração de ambiente inválida:\n- ${errors.join('\n- ')}`);
   }
 
   return {
-    NODE_ENV: readString(raw, 'NODE_ENV') ?? 'development',
+    NODE_ENV: nodeEnv,
     DATABASE_URL: databaseUrl,
     DB_SSL: dbSsl === 'true',
     JWT_SECRET: jwtSecret,
     JWT_EXPIRES_IN_SECONDS: expiresInSeconds ?? 0,
     PORT: port,
     CORS_ORIGINS: corsOrigins,
+    BCRYPT_COST: bcryptCost,
   };
 }
