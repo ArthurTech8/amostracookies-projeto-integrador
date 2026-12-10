@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import type { AuthUser } from '../../common/types/auth-user';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole } from './entities/user-role.enum';
@@ -21,17 +22,15 @@ export class CompanyUsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  findAll(
-    @Param('companyId', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) companyId: string,
-  ): Promise<UserResponse[]> {
+  findAll(@Param('companyId', ParseUuidPipe) companyId: string): Promise<UserResponse[]> {
     return this.usersService.findAll(companyId);
   }
 
   @Patch(':id')
   update(
     @CurrentUser() user: AuthUser,
-    @Param('companyId', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) companyId: string,
-    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @Param('companyId', ParseUuidPipe) companyId: string,
+    @Param('id', ParseUuidPipe) id: string,
     @Body() dto: UpdateUserDto,
   ): Promise<UserResponse> {
     return this.usersService.update(companyId, user.userId, id, dto);
