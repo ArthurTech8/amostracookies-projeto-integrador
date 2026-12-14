@@ -1,24 +1,42 @@
 # Sobe o Doce Gestão em dois containers: backend (NestJS) e frontend (Vue servido pelo Nginx).
+# Antes do backend, o serviço migrate aplica as migrations pendentes e encerra.
 # O banco continua no PostgreSQL do alwaysdata, configurado pelo DATABASE_URL do .env.
 #
 # Uso: docker compose up -d --build
 #   Frontend: http://localhost:8080
 #   API:      http://localhost:3000/api
 
+# Lê as variáveis do backend/.env e, se existir, do .env da raiz (mesma lógica do projeto).
+x-backend-env-files: &backend-env-files
+  - path: ./backend/.env
+    required: false
+  - path: ./.env
+    required: false
+
 services:
+  migrate:
+    build:
+      context: ./backend
+    image: doce-gestao-backend
+    container_name: doce-gestao-migrate
+    env_file: *backend-env-files
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+    command: ["npm", "run", "migration:run:prod"]
+    restart: "no"
+
   backend:
     build:
       context: ./backend
+    image: doce-gestao-backend
     container_name: doce-gestao-backend
-    # Lê as variáveis do backend/.env e, se existir, do .env da raiz (mesma lógica do projeto).
-    env_file:
-      - path: ./backend/.env
-        required: false
-      - path: ./.env
-        required: false
+    env_file: *backend-env-files
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "${BACKEND_PORT:-3000}:3000"
     restart: unless-stopped

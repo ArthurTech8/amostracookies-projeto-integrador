@@ -19,6 +19,8 @@ O banco continua no PostgreSQL do alwaysdata (não há container de banco).
    docker compose up -d --build
    ```
 
+   Antes do backend sobe o container `doce-gestao-migrate`, que aplica as migrations pendentes (`npm run migration:run:prod`) e encerra. O backend só inicia se as migrations terminarem sem erro.
+
 3. Acesse o frontend em http://localhost:8080. O Nginx do frontend repassa `/api` para o backend, então não é preciso configurar CORS.
 
 Comandos úteis:
@@ -26,7 +28,8 @@ Comandos úteis:
 ```bash
 docker compose logs -f backend      # logs da API
 docker compose down                 # para os containers
-docker compose exec backend npx typeorm -d dist/database/data-source.js migration:run   # aplica migrations
+docker compose logs migrate         # saída das migrations
+docker compose run --rm migrate     # aplica migrations novas sem reiniciar o resto
 ```
 
 Para ver o Swagger (`/api/docs`), suba com `NODE_ENV=development docker compose up -d`. As portas podem ser trocadas com `BACKEND_PORT` e `FRONTEND_PORT`.
