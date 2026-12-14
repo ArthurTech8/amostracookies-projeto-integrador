@@ -179,3 +179,5 @@ npm run dev               # http://localhost:5173
 ```
 
 Use um banco de desenvolvimento próprio. O banco de produção do alwaysdata só é acessado pelo deploy.
+
+Migrations novas são testadas primeiro no **banco de teste** do alwaysdata, nunca direto no banco de desenvolvimento compartilhado. O banco de desenvolvimento só recebe migrations que já entraram em `Dev`. O passo a passo está na seção "Banco de desenvolvimento e banco de teste" do README.
