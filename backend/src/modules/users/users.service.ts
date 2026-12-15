@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { hashPassword } from '../../common/utils/password';
+import { PasswordService } from '../../common/password/password.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole } from './entities/user-role.enum';
@@ -27,7 +27,10 @@ function screensFor(role: UserRole, screens: UserScreen[] | undefined): UserScre
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectRepository(User) private readonly usersRepository: Repository<User>) {}
+  constructor(
+    @InjectRepository(User) private readonly usersRepository: Repository<User>,
+    private readonly passwordService: PasswordService,
+  ) {}
 
   async findAll(companyId: string): Promise<UserResponse[]> {
     const users = await this.usersRepository.find({
@@ -49,7 +52,7 @@ export class UsersService {
       companyId,
       name: dto.name,
       username: dto.username,
-      passwordHash: await hashPassword(dto.password),
+      passwordHash: await this.passwordService.hash(dto.password),
       role: dto.role,
       active: true,
       allowedScreens: screensFor(dto.role, dto.allowedScreens),
@@ -94,7 +97,8 @@ export class UsersService {
     if (dto.name !== undefined) user.name = dto.name;
     if (dto.role !== undefined) user.role = dto.role;
     if (dto.active !== undefined) user.active = dto.active;
-    if (dto.password !== undefined) user.passwordHash = await hashPassword(dto.password);
+    if (dto.password !== undefined)
+      user.passwordHash = await this.passwordService.hash(dto.password);
 
     return toUserResponse(await this.usersRepository.save(user));
   }

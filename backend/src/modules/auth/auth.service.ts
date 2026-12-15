@@ -1,22 +1,15 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { hashSync } from 'bcryptjs';
 import { IsNull, Repository } from 'typeorm';
+import { PasswordService } from '../../common/password/password.service';
 import type { AuthUser, JwtPayload } from '../../common/types/auth-user';
-import { verifyPassword } from '../../common/utils/password';
 import { UserRole } from '../users/entities/user-role.enum';
 import type { UserScreen } from '../users/entities/user-screen.enum';
 import { User } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
 
 export const INVALID_LOGIN = 'Empresa, usuário ou senha inválidos.';
-
-/**
- * Hash usado quando o usuário não existe, para que o tempo de resposta seja parecido
- * e não revele se o usuário ou a empresa existem.
- */
-const DUMMY_PASSWORD_HASH = hashSync('senha-que-nunca-confere', 10);
 
 export interface AuthProfile {
   id: string;
@@ -51,6 +44,7 @@ export class AuthService {
   constructor(
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     private readonly jwtService: JwtService,
+    private readonly passwordService: PasswordService,
   ) {}
 
   /**
@@ -77,10 +71,8 @@ export class AuthService {
       },
     });
 
-    const passwordMatches = await verifyPassword(
-      dto.password,
-      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
-    );
+    // Sem usuário, confere contra um hash falso: o tempo de resposta não revela se ele existe.
+    const passwordMatches = await this.passwordService.verify(dto.password, user?.passwordHash);
     if (!user || !passwordMatches || !user.active || (user.company && !user.company.active)) {
       throw new UnauthorizedException(INVALID_LOGIN);
     }

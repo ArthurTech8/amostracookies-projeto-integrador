@@ -1,10 +1,13 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { hashSync } from 'bcryptjs';
 import type { FindOneOptions } from 'typeorm';
+import { PasswordService } from '../../common/password/password.service';
 import type { JwtPayload } from '../../common/types/auth-user';
+import type { Env } from '../../config/env.validation';
 import { Company } from '../companies/entities/company.entity';
 import { UserRole } from '../users/entities/user-role.enum';
 import { User } from '../users/entities/user.entity';
@@ -51,6 +54,9 @@ describe('AuthService', () => {
         AuthService,
         { provide: JwtService, useValue: jwtService },
         { provide: getRepositoryToken(User), useValue: { findOne } },
+        // Serviço real com custo baixo: o login confere a senha de verdade.
+        PasswordService,
+        { provide: ConfigService, useValue: new ConfigService<Env, true>({ BCRYPT_COST: 4 }) },
       ],
     }).compile();
     service = moduleRef.get(AuthService);

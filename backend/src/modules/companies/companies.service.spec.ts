@@ -2,12 +2,15 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { QueryFailedError, type DeepPartial, type EntityTarget } from 'typeorm';
+import { PasswordService } from '../../common/password/password.service';
 import { UserRole } from '../users/entities/user-role.enum';
 import { User } from '../users/entities/user.entity';
 import { CompaniesService } from './companies.service';
 import { Company } from './entities/company.entity';
 
 type Entity = Company | User;
+/** Hash previsível: os testes conferem o que foi gravado sem rodar o bcrypt. */
+const passwordService = { hash: jest.fn((plain: string) => Promise.resolve(`hash:${plain}`)) };
 
 describe('CompaniesService', () => {
   let service: CompaniesService;
@@ -49,6 +52,7 @@ describe('CompaniesService', () => {
         CompaniesService,
         { provide: getRepositoryToken(Company), useValue: repository },
         { provide: getDataSourceToken(), useValue: dataSource },
+        { provide: PasswordService, useValue: passwordService },
       ],
     }).compile();
     service = moduleRef.get(CompaniesService);
@@ -64,7 +68,7 @@ describe('CompaniesService', () => {
     expect(company).toBeInstanceOf(Company);
     expect(admin).toBeInstanceOf(User);
     expect(admin).toMatchObject({ companyId: company.id, role: UserRole.Admin, username: 'ana' });
-    expect((admin as User).passwordHash).not.toBe(dto.admin.password);
+    expect((admin as User).passwordHash).toBe('hash:senha-forte-1');
     expect(result.slug).toBe('doce-da-ana');
     expect(result.admin).toMatchObject({ username: 'ana', role: UserRole.Admin });
     expect(result.admin).not.toHaveProperty('passwordHash');

@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { compareSync } from 'bcryptjs';
 import type { DeepPartial, FindManyOptions, FindOneOptions } from 'typeorm';
+import { PasswordService } from '../../common/password/password.service';
 import type { CreateUserDto } from './dto/create-user.dto';
 import { UserRole } from './entities/user-role.enum';
 import { ALL_SCREENS, UserScreen } from './entities/user-screen.enum';
@@ -10,6 +10,8 @@ import { User } from './entities/user.entity';
 import { UsersService } from './users.service';
 
 const COMPANY_ID = 'company-a';
+/** Hash previsível: os testes conferem o que foi gravado sem rodar o bcrypt. */
+const passwordService = { hash: jest.fn((plain: string) => Promise.resolve(`hash:${plain}`)) };
 
 function makeUser(overrides: Partial<User> = {}): User {
   return Object.assign(new User(), {
@@ -43,7 +45,11 @@ describe('UsersService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     const moduleRef = await Test.createTestingModule({
-      providers: [UsersService, { provide: getRepositoryToken(User), useValue: repository }],
+      providers: [
+        UsersService,
+        { provide: getRepositoryToken(User), useValue: repository },
+        { provide: PasswordService, useValue: passwordService },
+      ],
     }).compile();
     service = moduleRef.get(UsersService);
   });
@@ -74,8 +80,8 @@ describe('UsersService', () => {
 
       const saved = repository.save.mock.calls[0][0];
       expect(saved.companyId).toBe(COMPANY_ID);
-      expect(saved.passwordHash).not.toBe(dto.password);
-      expect(compareSync(dto.password, saved.passwordHash)).toBe(true);
+      expect(passwordService.hash).toHaveBeenCalledWith(dto.password);
+      expect(saved.passwordHash).toBe('hash:senha-forte-1');
       expect(user).toMatchObject({ companyId: COMPANY_ID, username: 'bia', role: UserRole.Staff });
       expect(user).not.toHaveProperty('passwordHash');
     });
@@ -169,7 +175,7 @@ describe('UsersService', () => {
       await service.update(COMPANY_ID, 'admin-1', 'staff-1', { password: 'nova-senha-123' });
 
       const saved = repository.save.mock.calls[0][0];
-      expect(compareSync('nova-senha-123', saved.passwordHash)).toBe(true);
+      expect(saved.passwordHash).toBe('hash:nova-senha-123');
     });
 
     it('desativa um colaborador sem precisar contar os admins', async () => {

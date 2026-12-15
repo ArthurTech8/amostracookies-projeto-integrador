@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ScreensGuard } from '../../common/guards/screens.guard';
+import { PasswordModule } from '../../common/password/password.module';
 import type { Env } from '../../config/env.validation';
 import { User } from '../users/entities/user.entity';
 import { AuthController } from './auth.controller';
@@ -14,6 +15,7 @@ import { AuthService } from './auth.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
+    PasswordModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
