@@ -14,6 +14,7 @@ import { ROLE_LABELS, todayISO } from './utils/format'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useConfectioneryStore } from './stores/confectionery'
+import { useReportsStore } from './stores/reports'
 import { useUsersStore } from './stores/users'
 
 const editingProduct = ref<Product | null>(null)
@@ -21,6 +22,7 @@ const mobileMenu = ref(false)
 const auth = useAuthStore()
 const store = useConfectioneryStore()
 const usersStore = useUsersStore()
+const reportsStore = useReportsStore()
 const router = useRouter()
 
 /** Ordem do menu: o painel abre na primeira tela liberada. */
@@ -32,9 +34,10 @@ const current = ref<Section | null>(firstSection())
 // liberadas, com as mesmas regras de leitura da API (senão ela responde 403).
 const canRead = (...screens: UserScreen[]) => screens.some((screen) => auth.hasScreen(screen))
 onMounted(() => {
-  if (canRead('products', 'sales', 'dashboard', 'reports')) void store.loadProducts()
-  if (canRead('expenses', 'dashboard', 'reports')) void store.loadExpenses()
-  if (canRead('sales', 'dashboard', 'reports')) void store.loadSales()
+  // A tela de Relatórios busca os próprios dados na API (stores/reports.ts).
+  if (canRead('products', 'sales', 'dashboard')) void store.loadProducts()
+  if (canRead('expenses', 'dashboard')) void store.loadExpenses()
+  if (canRead('sales', 'dashboard')) void store.loadSales()
 })
 
 /**
@@ -49,6 +52,7 @@ watch(
     store.resetExpenses()
     store.resetSales()
     usersStore.resetUsers()
+    reportsStore.reset()
     void router.replace({ name: 'login' })
   },
 )

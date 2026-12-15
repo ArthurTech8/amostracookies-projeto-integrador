@@ -1,4 +1,4 @@
-import type { ExpenseCategory, UserRole, UserScreen } from '../types'
+import type { ExpenseCategory, PaymentMethod, UserRole, UserScreen } from '../types'
 
 /** Nome de cada perfil de acesso, como exibido na tela. */
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -42,3 +42,19 @@ export const todayISO = () => {
 }
 
 export const expenseCategoryLabel = (category: ExpenseCategory) => EXPENSE_CATEGORY_LABELS[category]
+
+/** Rótulo exibido na tela para cada forma de pagamento. */
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  pix: 'Pix',
+  cash: 'Dinheiro',
+  debit_card: 'Cartão de débito',
+  credit_card: 'Cartão de crédito',
+  transfer: 'Transferência',
+  other: 'Outro',
+}
+
+const isPaymentMethod = (value: string): value is PaymentMethod => value in PAYMENT_METHOD_LABELS
+
+/** Rótulo da forma de pagamento; uma forma nova da API (ex.: gateway) aparece com o valor original. */
+export const paymentMethodLabel = (value: string) =>
+  isPaymentMethod(value) ? PAYMENT_METHOD_LABELS[value] : value

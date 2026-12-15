@@ -112,6 +112,76 @@ export interface Sale {
   total: number
 }
 
+/** Formas de pagamento aceitas pela API de vendas. */
+export type PaymentMethod = 'pix' | 'cash' | 'debit_card' | 'credit_card' | 'transfer' | 'other'
+
+/** Período dos relatórios, com os dois dias incluídos (`AAAA-MM-DD`). */
+export interface ReportPeriod {
+  from: string
+  to: string
+}
+
+/** Totais do período, como devolvidos por /reports/summary. Valores em reais. */
+export interface ReportSummary {
+  from: string
+  to: string
+  salesCount: number
+  unitsSold: number
+  grossSales: number
+  discounts: number
+  revenue: number
+  costOfGoodsSold: number
+  grossProfit: number
+  expenses: number
+  netProfit: number
+  averageTicket: number
+}
+
+/** Vendas de um produto no período (/reports/products). */
+export interface ProductSalesReportItem {
+  productId: string
+  productName: string
+  quantity: number
+  revenue: number
+  cost: number
+  profit: number
+}
+
+/** Despesas de uma categoria no período (/reports/expenses-by-category). */
+export interface ExpenseCategoryReportItem {
+  category: ExpenseCategory
+  count: number
+  total: number
+}
+
+/**
+ * Vendas de uma forma de pagamento no período (/reports/sales-by-payment-method).
+ * `paymentMethod` fica como `string` para a tela aceitar formas novas da API (ex.: gateway).
+ */
+export interface PaymentMethodReportItem {
+  paymentMethod: string
+  salesCount: number
+  total: number
+}
+
+/** Situação atual de um produto ativo (/reports/stock). */
+export interface StockReportItem {
+  productId: string
+  name: string
+  category: string
+  stock: number
+  minStock: number
+  cost: number
+  price: number
+  stockCost: number
+  belowMinimum: boolean
+}
+
+export interface StockReport {
+  items: StockReportItem[]
+  totals: { products: number; units: number; stockCost: number; belowMinimum: number }
+}
+
 export type Period = 'daily' | 'weekly' | 'monthly'
 export type Section =
   'dashboard' | 'products' | 'product-form' | 'expenses' | 'sales' | 'reports' | 'users'
