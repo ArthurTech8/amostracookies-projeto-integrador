@@ -4,6 +4,7 @@ import { Menu, X, CakeSlice } from 'lucide-vue-next'
 import Sidebar from './components/Sidebar.vue'
 import Dashboard from './components/Dashboard.vue'
 import Products from './components/Products.vue'
+import Labels from './components/Labels.vue'
 import ProductForm from './components/ProductForm.vue'
 import Expenses from './components/Expenses.vue'
 import Sales from './components/Sales.vue'
@@ -14,6 +15,8 @@ import { ROLE_LABELS, todayISO } from './utils/format'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useConfectioneryStore } from './stores/confectionery'
+import { MAX_LABEL_PRODUCTS, useLabelsStore } from './stores/labels'
+import { useNotificationsStore } from './stores/notifications'
 import { useReportsStore } from './stores/reports'
 import { useUsersStore } from './stores/users'
 
@@ -22,11 +25,21 @@ const mobileMenu = ref(false)
 const auth = useAuthStore()
 const store = useConfectioneryStore()
 const usersStore = useUsersStore()
+const labelsStore = useLabelsStore()
+const notifications = useNotificationsStore()
 const reportsStore = useReportsStore()
 const router = useRouter()
 
 /** Ordem do menu: o painel abre na primeira tela liberada. */
-const MENU_ORDER: Section[] = ['dashboard', 'products', 'sales', 'expenses', 'reports', 'users']
+const MENU_ORDER: Section[] = [
+  'dashboard',
+  'products',
+  'labels',
+  'sales',
+  'expenses',
+  'reports',
+  'users',
+]
 const firstSection = () => MENU_ORDER.find((section) => auth.canAccess(section)) ?? null
 const current = ref<Section | null>(firstSection())
 
@@ -52,6 +65,7 @@ watch(
     store.resetExpenses()
     store.resetSales()
     usersStore.resetUsers()
+    labelsStore.reset()
     reportsStore.reset()
     void router.replace({ name: 'login' })
   },
@@ -78,6 +92,7 @@ const pageTitle = computed(() =>
         dashboard: 'Visão geral',
         products: 'Produtos e estoque',
         'product-form': editingProduct.value ? 'Editar produto' : 'Cadastrar produto',
+        labels: 'Etiquetas',
         expenses: 'Despesas',
         sales: 'Vendas',
         reports: 'Relatórios',
@@ -93,6 +108,14 @@ function navigate(section: Section) {
 function editProduct(product: Product | null) {
   editingProduct.value = product
   current.value = 'product-form'
+}
+/** Atalho da lista de Produtos: põe o produto na seleção de etiquetas (+1 se já estiver) e abre a tela. */
+function printLabels(product: Product) {
+  if (!labelsStore.add(product.id)) {
+    notifications.error(`Escolha no máximo ${MAX_LABEL_PRODUCTS} produtos de cada vez.`)
+    return
+  }
+  navigate('labels')
 }
 </script>
 
@@ -122,12 +145,17 @@ function editProduct(product: Product | null) {
       </header>
       <div class="content-area">
         <Dashboard v-if="current === 'dashboard'" />
-        <Products v-else-if="current === 'products'" @edit="editProduct" />
+        <Products
+          v-else-if="current === 'products'"
+          @edit="editProduct"
+          @print-labels="printLabels"
+        />
         <ProductForm
           v-else-if="current === 'product-form'"
           :product="editingProduct"
           @back="current = 'products'"
         />
+        <Labels v-else-if="current === 'labels'" />
         <Expenses v-else-if="current === 'expenses'" />
         <Sales v-else-if="current === 'sales'" />
         <Reports v-else-if="current === 'reports'" />

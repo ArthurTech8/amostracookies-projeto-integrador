@@ -19,6 +19,8 @@ function toProduct(api: ApiProduct): Product {
     stock: api.stock,
     minStock: api.minStock,
     active: api.active,
+    barcode: api.barcode,
+    barcodeType: api.barcodeType,
   }
 }
 

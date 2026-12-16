@@ -205,6 +205,23 @@ describe('Etiquetas (e2e)', () => {
       .expect(400);
   });
 
+  it('recusa mais de 1.000 etiquetas por pedido antes de consultar os produtos', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/labels')
+      .set('Authorization', `Bearer ${await token()}`)
+      .send({
+        items: [
+          { productId: brigadeiroA.id, quantity: 500 },
+          { productId: 'cccccccc-0000-4000-8000-000000000001', quantity: 500 },
+          { productId: 'cccccccc-0000-4000-8000-000000000002', quantity: 1 },
+        ],
+      })
+      .expect(400);
+    expect((response.body as { message: string }).message).toBe(
+      'Imprima no máximo 1000 etiquetas de cada vez. Este pedido tem 1001.',
+    );
+  });
+
   it('não aceita companyId no corpo', async () => {
     await request(app.getHttpServer())
       .post('/api/labels')

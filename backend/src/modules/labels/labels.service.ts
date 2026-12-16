@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Product } from '../products/entities/product.entity';
 import type { LabelDto, LabelSheetDto } from './dto/label-sheet.dto';
-import type { PrintLabelsDto } from './dto/print-labels.dto';
+import { MAX_LABELS_PER_PRINT, type PrintLabelsDto } from './dto/print-labels.dto';
 import {
   LABEL_DPI,
   LABEL_HEIGHT_DOTS,
@@ -23,6 +23,14 @@ export class LabelsService {
   ) {}
 
   async build(companyId: string, dto: PrintLabelsDto): Promise<LabelSheetDto> {
+    // Conferido antes de consultar o banco: um pedido grande demais nem chega a ele.
+    const totalLabels = dto.items.reduce((sum, item) => sum + item.quantity, 0);
+    if (totalLabels > MAX_LABELS_PER_PRINT) {
+      throw new BadRequestException(
+        `Imprima no máximo ${MAX_LABELS_PER_PRINT} etiquetas de cada vez. Este pedido tem ${totalLabels}.`,
+      );
+    }
+
     const products = await this.productsRepository.find({
       where: { companyId, id: In(dto.items.map((item) => item.productId)) },
     });
@@ -51,7 +59,7 @@ export class LabelsService {
       heightMm: LABEL_HEIGHT_MM,
       widthDots: LABEL_WIDTH_DOTS,
       heightDots: LABEL_HEIGHT_DOTS,
-      totalLabels: labels.reduce((sum, label) => sum + label.quantity, 0),
+      totalLabels,
       zpl: labels.map((label) => labelToZpl(label.layout, label.quantity)).join('\n'),
       labels,
     };

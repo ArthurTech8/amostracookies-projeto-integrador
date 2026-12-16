@@ -1226,3 +1226,219 @@ td strong {
     display: none;
   }
 }
+
+/* Etiquetas: fonte da etiqueta (Roboto Condensed Bold, licença OFL em assets/fonts) */
+@font-face {
+  font-family: 'Label Roboto Condensed';
+  src: url('./assets/fonts/roboto-condensed-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+.labels-layout {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 17px;
+  align-items: start;
+}
+.labels-layout .search-box {
+  width: min(300px, 100%);
+}
+.labels-layout .table-panel > .panel-heading {
+  flex-wrap: wrap;
+}
+.label-row-selected td {
+  background: var(--pink-soft);
+}
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.qty-stepper input {
+  width: 58px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px;
+  font-size: 11px;
+  text-align: center;
+  min-width: 0;
+}
+.labels-preview-panel {
+  position: sticky;
+  top: 16px;
+}
+.labels-preview-panel .panel-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.label-preview-list {
+  display: grid;
+  gap: 14px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.label-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 591 / 354;
+  border: 1px dashed #e6d6d6;
+  border-radius: 6px;
+  background: #fff;
+}
+.label-preview-placeholder {
+  aspect-ratio: 591 / 354;
+  border: 1px dashed #e6d6d6;
+  border-radius: 6px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 12px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  background: #fffafa;
+}
+.label-preview-placeholder.error {
+  color: #c45e66;
+}
+.label-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #796b6b;
+}
+.label-caption strong {
+  color: var(--pink-dark);
+}
+.labels-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+  font-size: 12px;
+  color: #796b6b;
+}
+.labels-total strong {
+  font-size: 18px;
+  color: #4b3d3f;
+}
+.labels-total strong.warning-text {
+  color: #c68b42;
+}
+.labels-preview-panel .helper-text {
+  margin: 10px 0 0;
+}
+.labels-preview-panel .form-actions {
+  margin-top: 16px;
+}
+
+/* Etiquetas: confirmação depois da impressão (modal discreto) */
+.dialog-backdrop.soft {
+  background: rgba(50, 35, 38, 0.14);
+}
+.print-summary {
+  width: min(380px, 100%);
+}
+.print-summary-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.print-summary-head h2 {
+  margin: 2px 0 4px;
+}
+.print-summary-head p {
+  margin: 0;
+  font-size: 11px;
+}
+.print-summary-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--pink-soft);
+  color: var(--pink);
+  display: grid;
+  place-items: center;
+}
+.print-summary-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  max-height: 150px;
+  overflow-y: auto;
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  color: #796b6b;
+}
+.print-summary-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.print-summary-list strong {
+  color: var(--ink);
+}
+.print-summary-question {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--green);
+  background: var(--green-bg);
+  padding: 9px 11px;
+  border-radius: 8px;
+}
+
+/* Etiquetas: impressão. As cópias só existem enquanto a janela de impressão está aberta. */
+.print-sheet {
+  display: none;
+}
+@page etiqueta {
+  size: 50mm 30mm;
+  margin: 0;
+}
+@media print {
+  body.printing-labels > *:not(.print-sheet) {
+    display: none !important;
+  }
+  body.printing-labels {
+    margin: 0;
+    background: #fff;
+  }
+  body.printing-labels .print-sheet {
+    display: block;
+  }
+  .print-label {
+    page: etiqueta;
+    width: 50mm;
+    height: 30mm;
+    overflow: hidden;
+    break-after: page;
+  }
+  .print-label:last-child {
+    break-after: auto;
+  }
+  .print-label .label-svg {
+    width: 50mm;
+    height: 30mm;
+    border: 0;
+    border-radius: 0;
+  }
+}
+@media (max-width: 900px) {
+  .labels-layout {
+    grid-template-columns: 1fr;
+  }
+  .labels-preview-panel {
+    position: static;
+  }
+}

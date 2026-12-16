@@ -126,7 +126,7 @@ npm run dev
 
 Acesse `http://localhost:5173` e entre com o **código da empresa**, o usuário e a senha de um admin ou colaborador. O super admin não entra pelo frontend: ele usa o Swagger para criar empresas.
 
-O que já usa a API: login, **Produtos e estoque** (cadastro, edição, desativação e entrada de estoque) e **Despesas** (`GET/POST /api/expenses`, `GET/PATCH/DELETE /api/expenses/:id`; só admin altera e exclui). **Vendas** ainda fica no navegador. Até Vendas migrar, uma venda baixa o estoque só na tela, e ao recarregar a página volta o valor do banco.
+O que já usa a API: login, **Produtos e estoque** (cadastro, edição, desativação e entrada de estoque), **Etiquetas** e **Despesas** (`GET/POST /api/expenses`, `GET/PATCH/DELETE /api/expenses/:id`; só admin altera e exclui). **Vendas** ainda fica no navegador. Até Vendas migrar, uma venda baixa o estoque só na tela, e ao recarregar a página volta o valor do banco.
 
 A API de vendas já existe (`GET/POST /api/sales`, `GET/DELETE /api/sales/:id`, veja no Swagger), mas a tela de Vendas ainda não a usa.
 
@@ -152,13 +152,24 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - Código repetido na mesma empresa devolve 409, com o nome do produto que já usa o código.
 - A migration `AddBarcodeToProducts` dá um EAN-13 interno a cada produto que já existe, antes de tornar a coluna obrigatória. Siga as regras do passo 4: não rode essa migration no banco compartilhado antes do merge.
 
-**Etiquetas** (só na API por enquanto; a tela da impressora virtual vem depois):
+**Etiquetas** (tela **Etiquetas** no frontend):
 
-- `POST /api/labels` recebe `{ "items": [{ "productId": "...", "quantity": 4 }] }` (até 100 produtos e 500 etiquetas por produto) e responde 200. Não grava nada.
+- `POST /api/labels` recebe `{ "items": [{ "productId": "...", "quantity": 4 }] }` (até 100 produtos, 500 etiquetas por produto e 1.000 etiquetas por pedido) e responde 200. Não grava nada. O limite de 1.000 é conferido antes de consultar o banco.
 - A resposta traz `zpl`, os comandos para a impressora térmica de 300 dpi (etiqueta de 50 × 30 mm = 591 × 354 pontos, com nome, preço e código de barras), e `labels[].layout`, a posição de cada texto e das barras (`modules`: `1` = barra, `0` = espaço) para a impressora virtual desenhar a etiqueta como ela sai na impressora.
 - Admins sempre geram etiquetas. Colaboradores precisam da tela **Produtos** liberada; sem ela, a API devolve 403.
 - Nome, preço e código vêm do cadastro do produto. Produto de outra empresa devolve 404; produto inativo, 400.
 - Nomes longos são quebrados em até 2 linhas e cortados com reticências. Um Code 128 com mais de 21 caracteres não cabe na etiqueta e devolve 400.
+
+### Tela de Etiquetas
+
+Fica no menu **Etiquetas** e também abre pelo botão de etiqueta de cada produto ativo em **Produtos e estoque** (cada clique soma 1 etiqueta do produto). Quem acessa Produtos acessa Etiquetas.
+
+- Escolha a quantidade de cada produto (0 tira da impressão). A prévia mostra a etiqueta de 50 × 30 mm desenhada com o layout da API.
+- Cada produto é pedido à API uma vez por sessão. Mudar a quantidade, trocar de tela e imprimir não fazem nova requisição; só um produto novo ou com nome, preço ou código alterado é buscado de novo, e os que faltam vão juntos num pedido só.
+- **Imprimir** usa a janela de impressão do navegador (`window.print()`), com uma página de 50 × 30 mm por etiqueta. Acima de 100 etiquetas a tela pede confirmação; acima de 1.000, não deixa imprimir.
+- Na janela de impressão: escolha a impressora de etiquetas (com o driver dela instalado), **Cópias: 1**, escala 100% e margens "Nenhuma". Para testar sem impressora, use "Salvar como PDF".
+- Depois da impressão, a tela pergunta se as etiquetas saíram certas: **Sim, concluir** limpa a seleção e **Imprimir de novo** repete a mesma impressão. O navegador não informa se a impressão foi feita ou cancelada.
+- A etiqueta usa a fonte Roboto Condensed Bold (licença OFL, em `doce-gestao/src/assets/fonts/`), carregada antes de imprimir.
 
 Se a API não estiver em `http://localhost:3000/api`, crie `doce-gestao/.env` a partir de `doce-gestao/.env.example` e ajuste `VITE_API_URL`.
 

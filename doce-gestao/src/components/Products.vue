@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { PackagePlus, Pencil, Trash2, Plus, Search, RefreshCw } from 'lucide-vue-next'
+import { PackagePlus, Pencil, Trash2, Plus, Search, RefreshCw, Tags } from 'lucide-vue-next'
 import ConfirmDialog from './ConfirmDialog.vue'
 import { useConfectioneryStore } from '../stores/confectionery'
 import { useNotificationsStore } from '../stores/notifications'
@@ -10,7 +10,7 @@ import type { Product } from '../types'
 
 const store = useConfectioneryStore()
 const notifications = useNotificationsStore()
-const emit = defineEmits<{ edit: [product: Product | null] }>()
+const emit = defineEmits<{ edit: [product: Product | null]; 'print-labels': [product: Product] }>()
 const search = ref('')
 const stockInput = ref<Record<string, string>>({})
 const stockBusy = ref<Record<string, boolean>>({})
@@ -120,6 +120,17 @@ async function confirmDeactivate() {
               <div class="action-buttons">
                 <button class="icon-btn" title="Editar" @click="emit('edit', product)">
                   <Pencil :size="16" /></button
+                ><button
+                  class="icon-btn"
+                  :title="
+                    product.active
+                      ? 'Imprimir etiquetas'
+                      : 'Reative o produto para imprimir etiquetas'
+                  "
+                  :disabled="!product.active"
+                  @click="emit('print-labels', product)"
+                >
+                  <Tags :size="16" /></button
                 ><button
                   v-if="product.active"
                   class="icon-btn danger"

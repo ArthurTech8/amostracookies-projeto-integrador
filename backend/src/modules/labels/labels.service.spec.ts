@@ -107,6 +107,35 @@ describe('LabelsService', () => {
     );
   });
 
+  it('aceita até 1.000 etiquetas por pedido', async () => {
+    repository.find.mockResolvedValue([makeProduct(), makeProduct({ id: BOLO_ID })]);
+
+    const sheet = await service.build(COMPANY_ID, {
+      items: [
+        { productId: CUPCAKE_ID, quantity: 500 },
+        { productId: BOLO_ID, quantity: 500 },
+      ],
+    });
+
+    expect(sheet.totalLabels).toBe(1000);
+  });
+
+  it('recusa mais de 1.000 etiquetas por pedido sem consultar o banco', async () => {
+    await expect(
+      service.build(COMPANY_ID, {
+        items: [
+          { productId: CUPCAKE_ID, quantity: 500 },
+          { productId: BOLO_ID, quantity: 501 },
+        ],
+      }),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Imprima no máximo 1000 etiquetas de cada vez. Este pedido tem 1001.',
+      ),
+    );
+    expect(repository.find).not.toHaveBeenCalled();
+  });
+
   it('recusa com 400 código que não cabe na etiqueta', async () => {
     repository.find.mockResolvedValue([
       makeProduct({ barcode: 'F'.repeat(30), barcodeType: BarcodeType.Code128 }),

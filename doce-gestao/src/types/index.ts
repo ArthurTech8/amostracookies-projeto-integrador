@@ -8,10 +8,66 @@ export interface Product {
   stock: number
   minStock: number
   active: boolean
+  /** Código de barras, único na empresa. Só leitura: a API gera um quando o produto é criado. */
+  barcode: string
+  barcodeType: BarcodeType
 }
 
-/** Dados do formulário de produto (sem o id). */
-export type ProductInput = Omit<Product, 'id'>
+/** Dados do formulário de produto (sem o id e sem o código de barras). */
+export type ProductInput = Omit<Product, 'id' | 'barcode' | 'barcodeType'>
+
+/** Simbologia do código de barras. */
+export type BarcodeType = 'ean13' | 'ean8' | 'code128'
+
+/** Texto da etiqueta, em pontos da impressora (origem no canto superior esquerdo; `top` é o topo da linha). */
+export interface LabelText {
+  left: number
+  top: number
+  fontHeight: number
+  text: string
+}
+
+/** Código de barras da etiqueta: `modules` traz `1` para barra e `0` para espaço, cada um com `moduleWidth` pontos. */
+export interface LabelBarcode {
+  left: number
+  top: number
+  height: number
+  moduleWidth: number
+  type: BarcodeType
+  value: string
+  modules: string
+}
+
+/** Posição de cada elemento da etiqueta, calculada pela API (a mesma do ZPL). */
+export interface LabelLayout {
+  texts: LabelText[]
+  barcode: LabelBarcode
+}
+
+export interface Label {
+  productId: string
+  name: string
+  quantity: number
+  layout: LabelLayout
+}
+
+/** Linha do resumo exibido depois da impressão. */
+export interface PrintSummaryItem {
+  name: string
+  quantity: number
+}
+
+/** Resposta de `POST /labels`. */
+export interface LabelSheet {
+  dpi: number
+  widthMm: number
+  heightMm: number
+  widthDots: number
+  heightDots: number
+  totalLabels: number
+  zpl: string
+  labels: Label[]
+}
 
 export type UserRole = 'super_admin' | 'admin' | 'staff'
 
@@ -184,4 +240,4 @@ export interface StockReport {
 
 export type Period = 'daily' | 'weekly' | 'monthly'
 export type Section =
-  'dashboard' | 'products' | 'product-form' | 'expenses' | 'sales' | 'reports' | 'users'
+  'dashboard' | 'products' | 'product-form' | 'labels' | 'expenses' | 'sales' | 'reports' | 'users'

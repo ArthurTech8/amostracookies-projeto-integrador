@@ -27,7 +27,8 @@ export const useAuthStore = defineStore('auth', () => {
   /** Se a seção do menu pode ser aberta. A API aplica as mesmas regras. */
   function canAccess(section: Section): boolean {
     if (section === 'users') return isAdmin.value || isSuperAdmin.value
-    return hasScreen(section === 'product-form' ? 'products' : section)
+    // Cadastro e etiquetas fazem parte da tela de Produtos (a API usa a mesma regra).
+    return hasScreen(section === 'product-form' || section === 'labels' ? 'products' : section)
   }
 
   function clearSession(message: string | null = null) {

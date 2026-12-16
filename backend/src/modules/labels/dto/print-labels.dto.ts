@@ -13,6 +13,8 @@ import {
 
 export const MAX_LABEL_PRODUCTS = 100;
 export const MAX_LABELS_PER_PRODUCT = 500;
+/** Soma das quantidades de um pedido: protege a impressora e o navegador de lotes enormes. */
+export const MAX_LABELS_PER_PRINT = 1000;
 
 export class PrintLabelItemDto {
   @IsUUID('all', { message: 'Produto inválido.' })
