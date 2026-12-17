@@ -8,6 +8,7 @@ import { UserRole } from '../users/entities/user-role.enum';
 import type { UserScreen } from '../users/entities/user-screen.enum';
 import { User } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
+import { LoginAttemptsService } from './login-attempts.service';
 
 export const INVALID_LOGIN = 'Empresa, usuário ou senha inválidos.';
 
@@ -45,14 +46,19 @@ export class AuthService {
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     private readonly jwtService: JwtService,
     private readonly passwordService: PasswordService,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   /**
    * Com `companySlug`: procura o usuário dentro daquela empresa.
    * Sem `companySlug`: só aceita super admin.
    * Qualquer falha devolve a mesma mensagem, sem revelar o que estava errado.
+   * Após 5 erros seguidos da mesma conta e IP, recusa com 429 até acabar a espera.
    */
-  async login(dto: LoginDto): Promise<LoginResponse> {
+  async login(dto: LoginDto, ip: string): Promise<LoginResponse> {
+    const attemptKey = LoginAttemptsService.buildKey(dto.companySlug, dto.username, ip);
+    this.loginAttempts.assertCanAttempt(attemptKey);
+
     const user = await this.usersRepository.findOne({
       where: dto.companySlug
         ? { username: dto.username, company: { slug: dto.companySlug } }
@@ -74,8 +80,11 @@ export class AuthService {
     // Sem usuário, confere contra um hash falso: o tempo de resposta não revela se ele existe.
     const passwordMatches = await this.passwordService.verify(dto.password, user?.passwordHash);
     if (!user || !passwordMatches || !user.active || (user.company && !user.company.active)) {
+      this.loginAttempts.registerFailure(attemptKey);
       throw new UnauthorizedException(INVALID_LOGIN);
     }
+
+    this.loginAttempts.reset(attemptKey);
 
     const payload: JwtPayload = { sub: user.id, companyId: user.companyId, role: user.role };
     return {
