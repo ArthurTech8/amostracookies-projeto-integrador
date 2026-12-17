@@ -11,7 +11,6 @@ import type { Env } from '../../config/env.validation';
 import { User } from '../users/entities/user.entity';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { LoginAttemptsService } from './login-attempts.service';
 
 @Module({
   imports: [
@@ -28,7 +27,6 @@ import { LoginAttemptsService } from './login-attempts.service';
   controllers: [AuthController],
   providers: [
     AuthService,
-    LoginAttemptsService,
     // A ordem importa: primeiro autentica, depois confere o papel e por fim as telas.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
