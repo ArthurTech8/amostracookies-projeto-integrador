@@ -1,0 +1,76 @@
+# Produção na VPS: Caddy (HTTPS automático) na frente do backend (NestJS) e do frontend (Vue + Nginx).
+# Antes do backend, o serviço migrate aplica as migrations pendentes e encerra.
+# O banco continua no PostgreSQL do alwaysdata, configurado pelo DATABASE_URL do backend/.env.production.
+#
+# Uso na VPS (pasta do repositório): bash deploy/deploy.sh
+#   ou: docker compose -f docker-compose.prod.yml up -d --build
+# Domínio: variável DOMAIN (padrão docecookies.tech).
+
+name: doce-gestao
+
+x-backend-env-file: &backend-env-file
+  - ./backend/.env.production
+
+services:
+  migrate:
+    build:
+      context: ./backend
+    image: doce-gestao-backend
+    env_file: *backend-env-file
+    environment:
+      NODE_ENV: production
+    command: ["npm", "run", "migration:run:prod"]
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+    image: doce-gestao-backend
+    env_file: *backend-env-file
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 768m
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./doce-gestao
+      args:
+        VITE_API_URL: /api
+    image: doce-gestao-frontend
+    depends_on:
+      - backend
+    mem_limit: 128m
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:-docecookies.tech}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - frontend
+    mem_limit: 128m
+    restart: unless-stopped
+
+volumes:
+  # Certificados HTTPS do Caddy: não apague, senão ele pede certificados novos a cada subida.
+  caddy_data:
+  caddy_config:

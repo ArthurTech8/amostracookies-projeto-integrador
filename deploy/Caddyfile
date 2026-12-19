@@ -1,0 +1,29 @@
+# Caddy: recebe todo o tráfego da VPS (portas 80 e 443) e cuida do HTTPS sozinho (Let's Encrypt).
+# O domínio vem da variável DOMAIN do docker-compose.prod.yml.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API: vai direto para o backend.
+	handle /api/* {
+		reverse_proxy backend:3000
+	}
+
+	# Todo o resto: frontend (Nginx com o build do Vue).
+	handle {
+		reverse_proxy frontend:80
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# www.docecookies.tech redireciona para docecookies.tech.
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} permanent
+}
