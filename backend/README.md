@@ -116,10 +116,10 @@ Os testes não usam o banco: dá para rodar sem `.env` preenchido.
 
 ## 9. Frontend (situação atual)
 
-O frontend fica em `doce-gestao/`. Com a API rodando (passo 6), abra **outro terminal**:
+O frontend fica em `frontend/`. Com a API rodando (passo 6), abra **outro terminal**:
 
 ```bash
-cd doce-gestao
+cd frontend
 npm install
 npm run dev
 ```
@@ -160,7 +160,7 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - Nome, preço e código vêm do cadastro do produto. Produto de outra empresa devolve 404; produto inativo, 400.
 - Nomes longos são quebrados em até 2 linhas e cortados com reticências. Um Code 128 com mais de 21 caracteres não cabe na etiqueta e devolve 400.
 
-Se a API não estiver em `http://localhost:3000/api`, crie `doce-gestao/.env` a partir de `doce-gestao/.env.example` e ajuste `VITE_API_URL`.
+Se a API não estiver em `http://localhost:3000/api`, crie `frontend/.env` a partir de `frontend/.env.example` e ajuste `VITE_API_URL`.
 
 ## Scripts disponíveis
 
