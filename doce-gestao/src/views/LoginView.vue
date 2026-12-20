@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { CakeSlice, Eye, EyeOff } from 'lucide-vue-next'
-import { AuthError } from '../services/auth'
+import { ApiError, errorMessage as apiErrorMessage } from '../services/http'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -13,9 +13,38 @@ const password = ref('')
 const showPassword = ref(false)
 const pending = ref(false)
 const errorMessage = ref('')
+/** Segundos restantes do bloqueio por muitas tentativas (a API é quem bloqueia de fato). */
+const waitSeconds = ref(0)
+let waitTimer: ReturnType<typeof setInterval> | null = null
+
+const waitLabel = computed(() => {
+  const minutes = Math.floor(waitSeconds.value / 60)
+  const seconds = String(waitSeconds.value % 60).padStart(2, '0')
+  return `Aguarde ${minutes}:${seconds}`
+})
+
+function stopWait() {
+  if (waitTimer) clearInterval(waitTimer)
+  waitTimer = null
+  waitSeconds.value = 0
+}
+
+function startWait(seconds: number) {
+  stopWait()
+  waitSeconds.value = seconds
+  waitTimer = setInterval(() => {
+    waitSeconds.value -= 1
+    if (waitSeconds.value <= 0) {
+      stopWait()
+      errorMessage.value = ''
+    }
+  }, 1000)
+}
+
+onBeforeUnmount(stopWait)
 
 async function submit() {
-  if (pending.value) return
+  if (pending.value || waitSeconds.value > 0) return
   errorMessage.value = ''
   auth.sessionMessage = null
 
@@ -34,12 +63,10 @@ async function submit() {
     password.value = ''
     await router.replace({ name: 'dashboard' })
   } catch (error) {
-    if (error instanceof AuthError && error.status === 401) {
-      errorMessage.value = 'Empresa, usuário ou senha inválidos.'
-    } else if (error instanceof AuthError && error.status === 400) {
-      errorMessage.value = 'Confira os campos e tente novamente.'
-    } else {
-      errorMessage.value = 'Não foi possível entrar. Confira sua conexão e tente novamente.'
+    // A API já devolve a mensagem em português (ex.: "Empresa, usuário ou senha inválidos.").
+    errorMessage.value = apiErrorMessage(error)
+    if (error instanceof ApiError && error.status === 429 && error.retryAfterSeconds) {
+      startWait(error.retryAfterSeconds)
     }
   } finally {
     pending.value = false
@@ -58,22 +85,44 @@ async function submit() {
       <form :aria-busy="pending" @submit.prevent="submit">
         <label class="field">
           Código da empresa
-          <input v-model.trim="companySlug" name="company" maxlength="60" autocomplete="organization"
-            autocapitalize="none" spellcheck="false" required />
+          <input
+            v-model.trim="companySlug"
+            name="company"
+            maxlength="60"
+            autocomplete="organization"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
         </label>
         <label class="field">
           Usuário
-          <input v-model.trim="username" name="username" autocomplete="username"
-            autocapitalize="none" spellcheck="false" required />
+          <input
+            v-model.trim="username"
+            name="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
         </label>
         <div class="field">
           <label for="login-password">Senha</label>
           <div class="password-field">
-            <input id="login-password" v-model="password" name="password"
-              :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required />
-            <button type="button" class="password-toggle"
+            <input
+              id="login-password"
+              v-model="password"
+              name="password"
+              :type="showPassword ? 'text' : 'password'"
+              autocomplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              class="password-toggle"
               :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
-              @click="showPassword = !showPassword">
+              @click="showPassword = !showPassword"
+            >
               <EyeOff v-if="showPassword" :size="19" aria-hidden="true" />
               <Eye v-else :size="19" aria-hidden="true" />
             </button>
@@ -82,8 +131,12 @@ async function submit() {
         <p v-if="errorMessage || auth.sessionMessage" class="error-message" role="alert">
           {{ errorMessage || auth.sessionMessage }}
         </p>
-        <button class="primary-btn login-submit" type="submit" :disabled="pending">
-          {{ pending ? 'Entrando…' : 'Entrar' }}
+        <button
+          class="primary-btn login-submit"
+          type="submit"
+          :disabled="pending || waitSeconds > 0"
+        >
+          {{ pending ? 'Entrando…' : waitSeconds > 0 ? waitLabel : 'Entrar' }}
         </button>
       </form>
     </section>
@@ -125,7 +178,8 @@ form {
   gap: 16px;
 }
 
-.field, .error-message {
+.field,
+.error-message {
   font-size: 14px;
 }
 

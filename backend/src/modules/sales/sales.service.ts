@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { Between, DataSource, In, Repository } from 'typeorm';
+import type { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import { MAX_MONEY } from '../products/dto/create-product.dto';
 import { Product } from '../products/entities/product.entity';
 import { CreateSaleDto } from './dto/create-sale.dto';
@@ -22,10 +23,11 @@ export class SalesService {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  /** Histórico de vendas, mais recentes primeiro. */
-  findAll(companyId: string): Promise<Sale[]> {
+  /** Histórico de vendas, mais recentes primeiro. Com período, só as vendas entre `from` e `to`. */
+  findAll(companyId: string, period: OptionalPeriodQueryDto = {}): Promise<Sale[]> {
+    const { from, to } = period;
     return this.salesRepository.find({
-      where: { companyId },
+      where: from && to ? { companyId, date: Between(from, to) } : { companyId },
       relations: { items: true },
       order: { date: 'DESC', createdAt: 'DESC' },
     });

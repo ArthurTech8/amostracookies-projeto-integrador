@@ -37,6 +37,12 @@ Antes de dar uma tarefa por concluída, rode **lint, build e testes** da pasta q
 10. **Não versione** `node_modules/`, `dist/`, `.env`, `.vs/` nem arquivos gerados.
 11. **Não invente**: não cite funções, endpoints, rotas ou pacotes que não existem no repositório. Se algo necessário não existir, crie-o de forma explícita ou pergunte.
 12. **Testes**: ao criar regra de negócio no backend, crie ou atualize o teste do service. Não apague nem desative testes para fazer a suíte passar.
+13. **Injeção de dependência é prioritária (backend)**: não duplique código nem funções do projeto. Antes de escrever uma lógica, procure se ela já existe em um service, guard, pipe ou utilitário e reutilize-a pela injeção de dependência do NestJS (provider registrado no módulo e recebido no construtor, `@InjectRepository`, `ConfigService`, `APP_GUARD` etc.). Lógica usada em mais de um lugar vira um provider injetável em `common/` ou no módulo dono do recurso, exportado para quem precisar. Não instancie com `new` o que pode ser injetado.
+    Exceções (não force a injeção quando ela só deixaria o código maior):
+    - **Operações na mesma transação**: use o `manager` da transação em vez de injetar o service de outro módulo (regra 4). Ex.: a venda baixa o estoque pelo `manager`, sem `ProductsService`; a empresa cria o primeiro admin pelo `manager`, sem `UsersService`.
+    - **Configuração compartilhada com os testes e2e**: o que está em `app.setup.ts` (como o `ValidationPipe` global) continua lá, para a API e os testes usarem a mesma configuração.
+    - **Scripts de CLI** (`data-source.ts`, migrations e seeds): rodam fora do container do Nest e podem ler `process.env` e instanciar classes diretamente.
+    - **Funções simples e puras** (sem estado, sem banco e sem configuração, como `requireCompanyId` e os utilitários de `validation/`): continuam como funções importadas, compartilhadas em vez de copiadas. Não as transforme em provider.
 
 ## Git
 

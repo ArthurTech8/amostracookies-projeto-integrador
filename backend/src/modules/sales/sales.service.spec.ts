@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { Between } from 'typeorm';
 import type { DeepPartial, EntityTarget, FindManyOptions, FindOneOptions } from 'typeorm';
 import { Product } from '../products/entities/product.entity';
 import type { CreateSaleDto } from './dto/create-sale.dto';
@@ -110,6 +111,17 @@ describe('SalesService', () => {
       const options = repository.find.mock.calls[0][0];
       expect(options.where).toEqual({ companyId: COMPANY_ID });
       expect(options.relations).toEqual({ items: true });
+    });
+
+    it('com período, lista só as vendas da empresa entre as duas datas', async () => {
+      repository.find.mockResolvedValue([]);
+
+      await service.findAll(COMPANY_ID, { from: '2026-11-01', to: '2026-11-30' });
+
+      expect(repository.find.mock.calls[0][0].where).toEqual({
+        companyId: COMPANY_ID,
+        date: Between('2026-11-01', '2026-11-30'),
+      });
     });
 
     it('devolve 404 para venda de outra empresa', async () => {

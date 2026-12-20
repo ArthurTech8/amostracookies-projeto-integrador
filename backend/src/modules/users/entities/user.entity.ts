@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Company } from '../../companies/entities/company.entity';
 import { UserRole } from './user-role.enum';
+import { ALL_SCREENS, UserScreen } from './user-screen.enum';
 
 @Entity('users')
 @Index('UQ_users_company_username', ['companyId', 'username'], {
@@ -49,6 +50,17 @@ export class User {
 
   @Column({ type: 'boolean', default: true })
   active!: boolean;
+
+  /** Telas liberadas. Só restringe colaboradores (staff); admins acessam todas. */
+  @Column({
+    name: 'allowed_screens',
+    type: 'enum',
+    enum: UserScreen,
+    enumName: 'user_screen',
+    array: true,
+    default: ALL_SCREENS,
+  })
+  allowedScreens!: UserScreen[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

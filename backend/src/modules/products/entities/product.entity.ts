@@ -11,9 +11,11 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../common/transformers/decimal.transformer';
 import { Company } from '../../companies/entities/company.entity';
+import { BarcodeType } from './barcode-type.enum';
 
 @Entity('products')
 @Index('IDX_products_company', ['companyId'])
+@Index('UQ_products_company_barcode', ['companyId', 'barcode'], { unique: true })
 @Check('CHK_products_cost', '"cost" >= 0')
 @Check('CHK_products_price', '"price" > 0')
 @Check('CHK_products_stock', '"stock" >= 0')
@@ -37,6 +39,18 @@ export class Product {
 
   @Column({ type: 'varchar', length: 500, default: '' })
   description!: string;
+
+  /** Código de barras, único dentro da empresa (duas empresas podem usar o mesmo código). */
+  @Column({ type: 'varchar', length: 48 })
+  barcode!: string;
+
+  @Column({
+    name: 'barcode_type',
+    type: 'enum',
+    enum: BarcodeType,
+    enumName: 'product_barcode_type',
+  })
+  barcodeType!: BarcodeType;
 
   /** Custo unitário em reais. */
   @Column({ type: 'numeric', precision: 12, scale: 2, transformer: decimalTransformer })

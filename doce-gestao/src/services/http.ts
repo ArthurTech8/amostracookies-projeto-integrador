@@ -7,6 +7,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Segundos até poder tentar de novo (ex.: login bloqueado por muitas tentativas). */
+    readonly retryAfterSeconds?: number,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -45,6 +47,14 @@ export function onUnauthorized(handler: () => void): void {
   unauthorizedHandler = handler
 }
 
+function extractRetryAfter(body: unknown): number | undefined {
+  if (typeof body === 'object' && body !== null && 'retryAfterSeconds' in body) {
+    const { retryAfterSeconds } = body
+    if (typeof retryAfterSeconds === 'number' && retryAfterSeconds > 0) return retryAfterSeconds
+  }
+  return undefined
+}
+
 function extractMessage(body: unknown): string {
   if (typeof body === 'object' && body !== null && 'message' in body) {
     const { message } = body
@@ -77,8 +87,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data: unknown = response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
-    if ((response.status === 401 || response.status === 403) && token) unauthorizedHandler?.()
-    throw new ApiError(extractMessage(data), response.status)
+    // Só 401 encerra a sessão. 403 é "sem permissão para esta ação": o usuário continua logado.
+    if (response.status === 401 && token) unauthorizedHandler?.()
+    throw new ApiError(extractMessage(data), response.status, extractRetryAfter(data))
   }
   return data as T
 }

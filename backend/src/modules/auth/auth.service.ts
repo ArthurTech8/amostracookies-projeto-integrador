@@ -1,27 +1,24 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { hashSync } from 'bcryptjs';
 import { IsNull, Repository } from 'typeorm';
+import { PasswordService } from '../../common/password/password.service';
 import type { AuthUser, JwtPayload } from '../../common/types/auth-user';
-import { verifyPassword } from '../../common/utils/password';
 import { UserRole } from '../users/entities/user-role.enum';
+import type { UserScreen } from '../users/entities/user-screen.enum';
 import { User } from '../users/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
+import { LoginAttemptsService } from './login-attempts.service';
 
 export const INVALID_LOGIN = 'Empresa, usuário ou senha inválidos.';
-
-/**
- * Hash usado quando o usuário não existe, para que o tempo de resposta seja parecido
- * e não revele se o usuário ou a empresa existem.
- */
-const DUMMY_PASSWORD_HASH = hashSync('senha-que-nunca-confere', 10);
 
 export interface AuthProfile {
   id: string;
   name: string;
   username: string;
   role: UserRole;
+  /** Telas liberadas (para staff; admins acessam todas). */
+  allowedScreens: UserScreen[];
   company: { id: string; name: string; slug: string } | null;
 }
 
@@ -36,6 +33,7 @@ function toAuthProfile(user: User): AuthProfile {
     name: user.name,
     username: user.username,
     role: user.role,
+    allowedScreens: user.allowedScreens,
     company: user.company
       ? { id: user.company.id, name: user.company.name, slug: user.company.slug }
       : null,
@@ -47,14 +45,20 @@ export class AuthService {
   constructor(
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     private readonly jwtService: JwtService,
+    private readonly passwordService: PasswordService,
+    private readonly loginAttempts: LoginAttemptsService,
   ) {}
 
   /**
    * Com `companySlug`: procura o usuário dentro daquela empresa.
    * Sem `companySlug`: só aceita super admin.
    * Qualquer falha devolve a mesma mensagem, sem revelar o que estava errado.
+   * Após 5 erros seguidos da mesma conta e IP, recusa com 429 até acabar a espera.
    */
-  async login(dto: LoginDto): Promise<LoginResponse> {
+  async login(dto: LoginDto, ip: string): Promise<LoginResponse> {
+    const attemptKey = LoginAttemptsService.buildKey(dto.companySlug, dto.username, ip);
+    this.loginAttempts.assertCanAttempt(attemptKey);
+
     const user = await this.usersRepository.findOne({
       where: dto.companySlug
         ? { username: dto.username, company: { slug: dto.companySlug } }
@@ -68,17 +72,19 @@ export class AuthService {
         passwordHash: true,
         role: true,
         active: true,
+        allowedScreens: true,
         company: { id: true, name: true, slug: true, active: true },
       },
     });
 
-    const passwordMatches = await verifyPassword(
-      dto.password,
-      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
-    );
+    // Sem usuário, confere contra um hash falso: o tempo de resposta não revela se ele existe.
+    const passwordMatches = await this.passwordService.verify(dto.password, user?.passwordHash);
     if (!user || !passwordMatches || !user.active || (user.company && !user.company.active)) {
+      this.loginAttempts.registerFailure(attemptKey);
       throw new UnauthorizedException(INVALID_LOGIN);
     }
+
+    this.loginAttempts.reset(attemptKey);
 
     const payload: JwtPayload = { sub: user.id, companyId: user.companyId, role: user.role };
     return {

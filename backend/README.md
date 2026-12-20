@@ -130,6 +130,36 @@ O que já usa a API: login, **Produtos e estoque** (cadastro, edição, desativa
 
 A API de vendas já existe (`GET/POST /api/sales`, `GET/DELETE /api/sales/:id`, veja no Swagger), mas a tela de Vendas ainda não a usa.
 
+### Perfis de acesso
+
+Cada usuário de uma empresa tem um perfil. As regras valem na API (`@Roles` + `RolesGuard`); o frontend só esconde o que o perfil não pode usar.
+
+| Ação | Administrador (`admin`) | Colaborador (`staff`) |
+| --- | --- | --- |
+| Ver e cadastrar produtos, estoque, vendas e despesas | Sim | Sim |
+| Ver relatórios | Sim | Sim |
+| Excluir vendas e despesas | Sim | Não |
+| Gerenciar usuários (tela **Usuários**, `GET/POST /api/users`, `PATCH /api/users/:id`) | Sim | Não |
+
+Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e desativa ou reativa usuários. Ninguém pode rebaixar nem desativar o próprio usuário, e a empresa precisa ter sempre pelo menos um admin ativo. Um usuário desativado perde o acesso já na próxima requisição.
+
+**Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
+
+- Todo produto tem código de barras (`barcode`) e simbologia (`barcodeType`: `ean13`, `ean8` ou `code128`). O código é único dentro da empresa; duas empresas podem usar o mesmo.
+- `POST /api/products` aceita `barcode` opcional: EAN-13, EAN-8, UPC-A (gravado como EAN-13, com um 0 na frente) ou Code 128 (até 48 caracteres, sem acento nem espaço). O dígito verificador é conferido. Sem `barcode`, a API gera um EAN-13 interno com prefixo 20 (`2000000000015`, `2000000000022`...), numerado por empresa.
+- `PATCH /api/products/:id` troca o código por outro válido. `null` é recusado com 400: o código não pode ser removido.
+- `GET /api/products/by-barcode?code=...` busca o produto pelo código lido no leitor. Devolve 400 se o código for inválido, 404 se não estiver cadastrado na empresa e o produto (inclusive inativo; confira `active`) se encontrar.
+- Código repetido na mesma empresa devolve 409, com o nome do produto que já usa o código.
+- A migration `AddBarcodeToProducts` dá um EAN-13 interno a cada produto que já existe, antes de tornar a coluna obrigatória. Siga as regras do passo 4: não rode essa migration no banco compartilhado antes do merge.
+
+**Etiquetas** (só na API por enquanto; a tela da impressora virtual vem depois):
+
+- `POST /api/labels` recebe `{ "items": [{ "productId": "...", "quantity": 4 }] }` (até 100 produtos e 500 etiquetas por produto) e responde 200. Não grava nada.
+- A resposta traz `zpl`, os comandos para a impressora térmica de 300 dpi (etiqueta de 50 × 30 mm = 591 × 354 pontos, com nome, preço e código de barras), e `labels[].layout`, a posição de cada texto e das barras (`modules`: `1` = barra, `0` = espaço) para a impressora virtual desenhar a etiqueta como ela sai na impressora.
+- Admins sempre geram etiquetas. Colaboradores precisam da tela **Produtos** liberada; sem ela, a API devolve 403.
+- Nome, preço e código vêm do cadastro do produto. Produto de outra empresa devolve 404; produto inativo, 400.
+- Nomes longos são quebrados em até 2 linhas e cortados com reticências. Um Code 128 com mais de 21 caracteres não cabe na etiqueta e devolve 400.
+
 Se a API não estiver em `http://localhost:3000/api`, crie `doce-gestao/.env` a partir de `doce-gestao/.env.example` e ajuste `VITE_API_URL`.
 
 ## Scripts disponíveis

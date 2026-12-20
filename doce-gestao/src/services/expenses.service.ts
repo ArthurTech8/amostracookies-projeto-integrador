@@ -1,4 +1,4 @@
-import type { Expense, ExpenseInput } from '../types'
+import type { Expense, ExpenseInput, ReportPeriod } from '../types'
 import { http } from './http'
 
 /** Formato devolvido pela API (com campos que a tela não usa). */
@@ -32,9 +32,10 @@ function toPayload(input: ExpenseInput): ExpenseInput {
 }
 
 export const expensesService = {
-  /** Despesas da empresa, mais recentes primeiro. */
-  async list(): Promise<Expense[]> {
-    return (await http.get<ApiExpense[]>('/expenses')).map(toExpense)
+  /** Despesas da empresa, mais recentes primeiro. Com período, só as lançadas entre `from` e `to`. */
+  async list(period?: ReportPeriod): Promise<Expense[]> {
+    const query = period ? `?${new URLSearchParams({ from: period.from, to: period.to })}` : ''
+    return (await http.get<ApiExpense[]>(`/expenses${query}`)).map(toExpense)
   },
   async create(input: ExpenseInput): Promise<Expense> {
     return toExpense(await http.post<ApiExpense>('/expenses', toPayload(input)))

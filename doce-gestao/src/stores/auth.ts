@@ -1,54 +1,8 @@
-/* Legacy authentication implementation kept for reference.
-import { ref } from 'vue'
-import { defineStore } from 'pinia'
-import { AuthError, getProfile, login as authenticate } from '../services/auth'
-import type { AuthProfile, LoginCredentials } from '../services/auth'
-
-const sessionKey = 'doce-gestao.access-token'
-
-export const useAuthStore = defineStore('auth', () => {
-  const user = ref<AuthProfile | null>(null)
-  const sessionError = ref('')
-
-  function logout() {
-    sessionStorage.removeItem(sessionKey)
-    user.value = null
-    sessionError.value = ''
-  }
-
-  async function login(credentials: LoginCredentials) {
-    const session = await authenticate(credentials)
-    sessionStorage.setItem(sessionKey, session.accessToken)
-    user.value = session.user
-    sessionError.value = ''
-  }
-
-  async function restoreSession() {
-    if (user.value) return
-    const token = sessionStorage.getItem(sessionKey)
-    if (!token) return
-
-    try {
-      user.value = await getProfile(token)
-      sessionError.value = ''
-    } catch (error) {
-      if (error instanceof AuthError && (error.status === 401 || error.status === 403)) {
-        logout()
-        sessionError.value = 'Sua sessão expirou. Entre novamente.'
-      } else {
-        sessionError.value = 'Não foi possível verificar a sessão. Confira sua conexão e tente novamente.'
-      }
-    }
-  }
-
-  return { user, sessionError, login, logout, restoreSession }
-})
-*/
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { authService, type LoginPayload } from '../services/auth.service'
 import { ApiError, onUnauthorized, tokenStorage } from '../services/http'
-import type { AuthProfile } from '../types'
+import type { AuthProfile, Section, UserScreen } from '../types'
 
 type AuthStatus = 'checking' | 'authenticated' | 'anonymous'
 
@@ -59,6 +13,22 @@ export const useAuthStore = defineStore('auth', () => {
   const sessionMessage = ref<string | null>(null)
 
   const isAuthenticated = computed(() => status.value === 'authenticated')
+  /** Admin da empresa: gerencia usuários e exclui vendas e despesas (regras da API). */
+  const isAdmin = computed(() => user.value?.role === 'admin')
+  /** Super admin da plataforma: não tem empresa, só gerencia usuários das empresas. */
+  const isSuperAdmin = computed(() => user.value?.role === 'super_admin')
+
+  /** Tela de negócio liberada: admin acessa todas; colaborador, as da lista. */
+  function hasScreen(screen: UserScreen): boolean {
+    if (!user.value || isSuperAdmin.value) return false
+    return isAdmin.value || user.value.allowedScreens.includes(screen)
+  }
+
+  /** Se a seção do menu pode ser aberta. A API aplica as mesmas regras. */
+  function canAccess(section: Section): boolean {
+    if (section === 'users') return isAdmin.value || isSuperAdmin.value
+    return hasScreen(section === 'product-form' ? 'products' : section)
+  }
 
   function clearSession(message: string | null = null) {
     tokenStorage.clear()
@@ -92,6 +62,19 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * Atualiza nome e perfil de quem está logado (ex.: após editar o próprio usuário
+   * ou após a API responder 403 porque outro admin mudou o perfil).
+   */
+  async function refreshProfile() {
+    if (status.value !== 'authenticated') return
+    try {
+      user.value = await authService.me()
+    } catch {
+      // 401 já encerra a sessão pelo onUnauthorized; outros erros mantêm o perfil atual.
+    }
+  }
+
   async function login(payload: LoginPayload) {
     const response = await authService.login(payload)
     tokenStorage.set(response.accessToken)
@@ -104,5 +87,18 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession()
   }
 
-  return { user, status, sessionMessage, isAuthenticated, init, login, logout }
+  return {
+    user,
+    status,
+    sessionMessage,
+    isAuthenticated,
+    isAdmin,
+    isSuperAdmin,
+    hasScreen,
+    canAccess,
+    init,
+    refreshProfile,
+    login,
+    logout,
+  }
 })

@@ -11,6 +11,7 @@ import { AuthModule } from '../src/modules/auth/auth.module';
 import { Company } from '../src/modules/companies/entities/company.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.enum';
 import { User } from '../src/modules/users/entities/user.entity';
+import { ALL_SCREENS } from '../src/modules/users/entities/user-screen.enum';
 import { UsersModule } from '../src/modules/users/users.module';
 import { InMemoryUsersRepository } from './in-memory-users.repository';
 
@@ -25,6 +26,7 @@ function user(data: Partial<User>): User {
   return Object.assign(new User(), {
     passwordHash: PASSWORD_HASH,
     active: true,
+    allowedScreens: [...ALL_SCREENS],
     createdAt: new Date(),
     updatedAt: new Date(),
     ...data,
@@ -74,6 +76,15 @@ describe('Autenticação e isolamento por empresa (e2e)', () => {
         name: 'Ana B',
         username: 'ana',
         role: UserRole.Admin,
+      }),
+      // Usada só no teste de limite de tentativas, para não bloquear os outros casos.
+      user({
+        id: 'aaaaaaaa-0000-4000-8000-000000000005',
+        companyId: empresaB.id,
+        company: empresaB,
+        name: 'Carla B',
+        username: 'carla',
+        role: UserRole.Staff,
       }),
     ]);
 
@@ -204,5 +215,28 @@ describe('Autenticação e isolamento por empresa (e2e)', () => {
       .get('/api/users')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(403);
+  });
+
+  it('após 5 senhas erradas bloqueia com 429, mesmo com a senha certa', async () => {
+    const server = app.getHttpServer();
+    for (let i = 0; i < 5; i++) {
+      await request(server)
+        .post('/api/auth/login')
+        .send({ companySlug: 'empresa-b', username: 'carla', password: 'errada-123' })
+        .expect(401);
+    }
+
+    const blocked = await request(server)
+      .post('/api/auth/login')
+      .send({ companySlug: 'empresa-b', username: 'carla', password: PASSWORD })
+      .expect(429);
+    expect(blocked.body).toEqual({
+      statusCode: 429,
+      message: 'Muitas tentativas de login. Aguarde 30 segundos e tente novamente.',
+      retryAfterSeconds: 30,
+    });
+
+    // Outra conta da mesma empresa continua entrando.
+    await login({ companySlug: 'empresa-b', username: 'ana', password: PASSWORD });
   });
 });

@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import type { UserRole } from '../../modules/users/entities/user-role.enum';
+import type { UserScreen } from '../../modules/users/entities/user-screen.enum';
 
 /** Conteúdo assinado no JWT. */
 export interface JwtPayload {
@@ -13,6 +14,8 @@ export interface AuthUser {
   userId: string;
   companyId: string | null;
   role: UserRole;
+  /** Telas liberadas, lidas do banco a cada requisição. */
+  allowedScreens: UserScreen[];
 }
 
 export interface AuthenticatedRequest extends Request {

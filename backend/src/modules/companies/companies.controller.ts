@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import { UserRole } from '../users/entities/user-role.enum';
 import { CompaniesService, type CompanyWithAdmin } from './companies.service';
 import { CreateCompanyDto } from './dto/create-company.dto';
@@ -26,17 +27,12 @@ export class CompaniesController {
   }
 
   @Get(':id')
-  findOne(
-    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
-  ): Promise<Company> {
+  findOne(@Param('id', ParseUuidPipe) id: string): Promise<Company> {
     return this.companiesService.findOne(id);
   }
 
   @Patch(':id')
-  update(
-    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
-    @Body() dto: UpdateCompanyDto,
-  ): Promise<Company> {
+  update(@Param('id', ParseUuidPipe) id: string, @Body() dto: UpdateCompanyDto): Promise<Company> {
     return this.companiesService.update(id, dto);
   }
 }

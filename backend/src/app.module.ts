@@ -7,7 +7,10 @@ import { buildTypeOrmOptions } from './database/typeorm-options';
 import { AuthModule } from './modules/auth/auth.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
+import { HealthModule } from './modules/health/health.module';
+import { LabelsModule } from './modules/labels/labels.module';
 import { ProductsModule } from './modules/products/products.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -22,12 +25,15 @@ import { UsersModule } from './modules/users/users.module';
           DB_SSL: config.get('DB_SSL', { infer: true }),
         }),
     }),
+    HealthModule,
     AuthModule,
     CompaniesModule,
     UsersModule,
     ProductsModule,
     SalesModule,
     ExpensesModule,
+    ReportsModule,
+    LabelsModule,
   ],
 })
 export class AppModule {}
