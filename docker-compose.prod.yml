@@ -44,7 +44,7 @@ services:
 
   frontend:
     build:
-      context: ./doce-gestao
+      context: ./frontend
       args:
         VITE_API_URL: /api
     image: doce-gestao-frontend
