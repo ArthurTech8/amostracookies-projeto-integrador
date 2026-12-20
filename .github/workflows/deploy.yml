@@ -1,0 +1,78 @@
+# Deploy automático: a cada push na main (o merge de um PR é um push), o GitHub
+# entra na VPS por SSH e roda o deploy/deploy.sh, o mesmo script do deploy manual.
+#
+# Segredos do repositório (Settings > Secrets and variables > Actions):
+#   VPS_HOST         IP da VPS
+#   VPS_SSH_KEY      chave privada usada só por este workflow
+#   VPS_KNOWN_HOSTS  impressão digital da VPS (IP + chave pública do servidor
+#                    SSH), para o GitHub ter certeza de que fala com a VPS certa
+#
+# Na VPS, a chave pública fica no authorized_keys do usuário deploy com
+# command="..." e restrict: com ela só dá para rodar o deploy, nada mais.
+
+name: Deploy na VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # botão "Run workflow" na aba Actions, para refazer um deploy
+
+# Um deploy por vez. Se chegar outro merge no meio, ele espera este terminar.
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Publicar em docecookies.tech
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: producao
+      url: https://docecookies.tech
+
+    steps:
+      - name: Preparar a chave SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Rodar o deploy na VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          # O comando de verdade está preso na chave lá na VPS (command=...),
+          # então aqui não precisa mandar nenhum comando.
+          ssh -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 \
+              -o ServerAliveInterval=30 \
+              "deploy@${VPS_HOST}"
+
+      - name: Conferir se o site respondeu
+        run: |
+          for tentativa in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 10 https://docecookies.tech/api/health; then
+              echo
+              echo "API respondeu, deploy concluído."
+              exit 0
+            fi
+            echo "Ainda não respondeu (tentativa $tentativa de 6), esperando 10 s..."
+            sleep 10
+          done
+          echo "A API não respondeu depois do deploy. Veja os logs na VPS." >&2
+          exit 1
+
+      - name: Apagar a chave do runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
