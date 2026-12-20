@@ -3,13 +3,13 @@
 Sistema web de gestão de confeitaria desenvolvido com **Vue 3 + TypeScript + Vite + Pinia**.
 
 ## Requisitos
-- Node.js LTS (recomendado Node 20 ou superior)
+- Node.js LTS (Node 22.12 ou superior, exigido pelo Vitest)
 - Visual Studio Code
 - Internet na primeira instalação das dependências
 
 ## Como executar
 1. Extraia o ZIP em uma pasta.
-2. Abra a pasta `doce-gestao` no VS Code.
+2. Abra a pasta `frontend` no VS Code.
 3. Abra o terminal integrado: **Terminal > Novo Terminal**.
 4. Instale as dependências:
 
@@ -30,6 +30,14 @@ Sistema web de gestão de confeitaria desenvolvido com **Vue 3 + TypeScript + Vi
 npm run build
 ```
 Os arquivos finais serão gerados na pasta `dist`.
+
+## Testes
+Os testes usam o [Vitest](https://vitest.dev/) e ficam ao lado do código, com o sufixo `.spec.ts` (ex.: `src/utils/format.spec.ts`).
+
+```bash
+npm test            # roda todos os testes uma vez
+npm run test:watch  # roda de novo a cada alteração
+```
 
 ## Funcionalidades
 - Dashboard com filtros diário, semanal e mensal.

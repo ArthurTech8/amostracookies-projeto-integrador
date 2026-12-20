@@ -8,7 +8,7 @@ O projeto sobe em dois containers separados:
 | Container | Pasta | Porta | O que roda |
 | --- | --- | --- | --- |
 | `doce-gestao-backend` | `backend/` | 3000 | API NestJS (`/api`) |
-| `doce-gestao-frontend` | `doce-gestao/` | 8080 | Vue compilado servido pelo Nginx |
+| `doce-gestao-frontend` | `frontend/` | 8080 | Vue compilado servido pelo Nginx |
 
 O banco continua no PostgreSQL do alwaysdata (não há container de banco).
 
