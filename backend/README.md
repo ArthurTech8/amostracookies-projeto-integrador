@@ -130,6 +130,14 @@ O que já usa a API: login, **Produtos e estoque** (cadastro, edição, desativa
 
 A API de vendas já existe (`GET/POST /api/sales`, `GET/DELETE /api/sales/:id`, veja no Swagger), mas a tela de Vendas ainda não a usa.
 
+**Aparência da empresa** (só na API por enquanto; a tela vem depois):
+
+- O visual chega no login e em `GET /api/auth/me`, em `company.appearance`. Empresa que nunca personalizou recebe o tema padrão (`sweet`).
+- `PATCH /api/appearance` muda só os campos enviados: `theme`, `primaryColor`, `accentColor`, `background`, `headingFont`, `bodyFont` e `fontSize`. As opções estão no Swagger e em `appearance-options.enum.ts`. O tema `custom` (tema da empresa) exige `primaryColor`; as escolhas dele são mantidas ao trocar para um tema pronto.
+- `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 500 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
+- `GET` na mesma rota devolve a imagem para toda a equipe. Ela exige o token, então `<img src>` direto não funciona: busque com o cliente HTTP. `logoUpdatedAt` e `coverUpdatedAt` dizem se há imagem e quando mudou.
+- Só admins alteram. Colaboradores recebem 403.
+
 ### Perfis de acesso
 
 Cada usuário de uma empresa tem um perfil. As regras valem na API (`@Roles` + `RolesGuard`); o frontend só esconde o que o perfil não pode usar.
@@ -142,14 +150,6 @@ Cada usuário de uma empresa tem um perfil. As regras valem na API (`@Roles` + `
 | Gerenciar usuários (tela **Usuários**, `GET/POST /api/users`, `PATCH /api/users/:id`) | Sim | Não |
 
 Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e desativa ou reativa usuários. Ninguém pode rebaixar nem desativar o próprio usuário, e a empresa precisa ter sempre pelo menos um admin ativo. Um usuário desativado perde o acesso já na próxima requisição.
-
-**Aparência da empresa** (só na API por enquanto; a tela vem depois):
-
-- O visual chega no login e em `GET /api/auth/me`, em `company.appearance`. Empresa que nunca personalizou recebe o tema padrão (`sweet`).
-- `PATCH /api/appearance` muda só os campos enviados: `theme`, `primaryColor`, `accentColor`, `background`, `headingFont`, `bodyFont` e `fontSize`. As opções estão no Swagger e em `appearance-options.enum.ts`. O tema `custom` (tema da empresa) exige `primaryColor`; as escolhas dele são mantidas ao trocar para um tema pronto.
-- `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 500 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
-- `GET` na mesma rota devolve a imagem para toda a equipe. Ela exige o token, então `<img src>` direto não funciona: busque com o cliente HTTP. `logoUpdatedAt` e `coverUpdatedAt` dizem se há imagem e quando mudou.
-- Só admins alteram. Colaboradores recebem 403.
 
 **Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
 
