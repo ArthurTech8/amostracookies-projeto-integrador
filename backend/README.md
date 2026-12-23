@@ -152,14 +152,6 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - Código repetido na mesma empresa devolve 409, com o nome do produto que já usa o código.
 - A migration `AddBarcodeToProducts` dá um EAN-13 interno a cada produto que já existe, antes de tornar a coluna obrigatória. Siga as regras do passo 4: não rode essa migration no banco compartilhado antes do merge.
 
-**Etiquetas** (só na API por enquanto; a tela da impressora virtual vem depois):
-
-- `POST /api/labels` recebe `{ "items": [{ "productId": "...", "quantity": 4 }] }` (até 100 produtos e 500 etiquetas por produto) e responde 200. Não grava nada.
-- A resposta traz `zpl`, os comandos para a impressora térmica de 300 dpi (etiqueta de 50 × 30 mm = 591 × 354 pontos, com nome, preço e código de barras), e `labels[].layout`, a posição de cada texto e das barras (`modules`: `1` = barra, `0` = espaço) para a impressora virtual desenhar a etiqueta como ela sai na impressora.
-- Admins sempre geram etiquetas. Colaboradores precisam da tela **Produtos** liberada; sem ela, a API devolve 403.
-- Nome, preço e código vêm do cadastro do produto. Produto de outra empresa devolve 404; produto inativo, 400.
-- Nomes longos são quebrados em até 2 linhas e cortados com reticências. Um Code 128 com mais de 21 caracteres não cabe na etiqueta e devolve 400.
-
 **Aparência da empresa** (só na API por enquanto; a tela vem depois):
 
 - O visual chega no login e em `GET /api/auth/me`, em `company.appearance`. Empresa que nunca personalizou recebe o tema padrão (`sweet`).
@@ -167,6 +159,14 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 300 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
 - `GET` na mesma rota devolve a imagem para toda a equipe. Ela exige o token, então `<img src>` direto não funciona: busque com o cliente HTTP. `logoUpdatedAt` e `coverUpdatedAt` dizem se há imagem e quando mudou.
 - Só admins alteram. Colaboradores recebem 403.
+
+**Etiquetas** (só na API por enquanto; a tela da impressora virtual vem depois):
+
+- `POST /api/labels` recebe `{ "items": [{ "productId": "...", "quantity": 4 }] }` (até 100 produtos e 500 etiquetas por produto) e responde 200. Não grava nada.
+- A resposta traz `zpl`, os comandos para a impressora térmica de 300 dpi (etiqueta de 50 × 30 mm = 591 × 354 pontos, com nome, preço e código de barras), e `labels[].layout`, a posição de cada texto e das barras (`modules`: `1` = barra, `0` = espaço) para a impressora virtual desenhar a etiqueta como ela sai na impressora.
+- Admins sempre geram etiquetas. Colaboradores precisam da tela **Produtos** liberada; sem ela, a API devolve 403.
+- Nome, preço e código vêm do cadastro do produto. Produto de outra empresa devolve 404; produto inativo, 400.
+- Nomes longos são quebrados em até 2 linhas e cortados com reticências. Um Code 128 com mais de 21 caracteres não cabe na etiqueta e devolve 400.
 
 Se a API não estiver em `http://localhost:3000/api`, crie `doce-gestao/.env` a partir de `doce-gestao/.env.example` e ajuste `VITE_API_URL`.
 
