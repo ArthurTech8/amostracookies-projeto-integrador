@@ -8,6 +8,7 @@ import type { FindOneOptions } from 'typeorm';
 import { PasswordService } from '../../common/password/password.service';
 import type { JwtPayload } from '../../common/types/auth-user';
 import type { Env } from '../../config/env.validation';
+import { toAppearanceResponse } from '../appearance/appearance-response';
 import { Company } from '../companies/entities/company.entity';
 import { UserRole } from '../users/entities/user-role.enum';
 import { User } from '../users/entities/user.entity';
@@ -88,7 +89,12 @@ describe('AuthService', () => {
       name: 'Ana',
       username: 'ana',
       role: UserRole.Admin,
-      company: { id: 'company-a', name: 'Empresa A', slug: 'empresa-a' },
+      company: {
+        id: 'company-a',
+        name: 'Empresa A',
+        slug: 'empresa-a',
+        appearance: toAppearanceResponse(null),
+      },
     });
     expect(result.user).not.toHaveProperty('passwordHash');
   });

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ENV_FILE_PATHS } from './config/env-files';
 import { validateEnv, type Env } from './config/env.validation';
 import { buildTypeOrmOptions } from './database/typeorm-options';
+import { AppearanceModule } from './modules/appearance/appearance.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CompaniesModule } from './modules/companies/companies.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
@@ -28,6 +29,7 @@ import { UsersModule } from './modules/users/users.module';
     HealthModule,
     AuthModule,
     CompaniesModule,
+    AppearanceModule,
     UsersModule,
     ProductsModule,
     SalesModule,

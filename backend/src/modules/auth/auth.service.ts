@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { PasswordService } from '../../common/password/password.service';
 import type { AuthUser, JwtPayload } from '../../common/types/auth-user';
+import { toAppearanceResponse, type AppearanceResponse } from '../appearance/appearance-response';
 import { UserRole } from '../users/entities/user-role.enum';
 import type { UserScreen } from '../users/entities/user-screen.enum';
 import { User } from '../users/entities/user.entity';
@@ -19,7 +20,7 @@ export interface AuthProfile {
   role: UserRole;
   /** Telas liberadas (para staff; admins acessam todas). */
   allowedScreens: UserScreen[];
-  company: { id: string; name: string; slug: string } | null;
+  company: { id: string; name: string; slug: string; appearance: AppearanceResponse } | null;
 }
 
 export interface LoginResponse {
@@ -35,7 +36,12 @@ function toAuthProfile(user: User): AuthProfile {
     role: user.role,
     allowedScreens: user.allowedScreens,
     company: user.company
-      ? { id: user.company.id, name: user.company.name, slug: user.company.slug }
+      ? {
+          id: user.company.id,
+          name: user.company.name,
+          slug: user.company.slug,
+          appearance: toAppearanceResponse(user.company.appearance),
+        }
       : null,
   };
 }
@@ -63,7 +69,7 @@ export class AuthService {
       where: dto.companySlug
         ? { username: dto.username, company: { slug: dto.companySlug } }
         : { username: dto.username, companyId: IsNull(), role: UserRole.SuperAdmin },
-      relations: { company: true },
+      relations: { company: { appearance: true } },
       select: {
         id: true,
         companyId: true,
@@ -73,7 +79,24 @@ export class AuthService {
         role: true,
         active: true,
         allowedScreens: true,
-        company: { id: true, name: true, slug: true, active: true },
+        company: {
+          id: true,
+          name: true,
+          slug: true,
+          active: true,
+          appearance: {
+            companyId: true,
+            theme: true,
+            primaryColor: true,
+            accentColor: true,
+            background: true,
+            headingFont: true,
+            bodyFont: true,
+            fontSize: true,
+            logoUpdatedAt: true,
+            coverUpdatedAt: true,
+          },
+        },
       },
     });
 
@@ -96,7 +119,7 @@ export class AuthService {
   async me(authUser: AuthUser): Promise<AuthProfile> {
     const user = await this.usersRepository.findOne({
       where: { id: authUser.userId },
-      relations: { company: true },
+      relations: { company: { appearance: true } },
     });
     if (!user) throw new UnauthorizedException('Sessão inválida ou expirada.');
     return toAuthProfile(user);

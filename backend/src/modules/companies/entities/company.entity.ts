@@ -3,9 +3,11 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  OneToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { CompanyAppearance } from '../../appearance/entities/company-appearance.entity';
 
 @Entity('companies')
 export class Company {
@@ -22,6 +24,10 @@ export class Company {
 
   @Column({ type: 'boolean', default: true })
   active!: boolean;
+
+  /** Visual da empresa; `null` quando ela nunca personalizou. */
+  @OneToOne(() => CompanyAppearance, (appearance) => appearance.company)
+  appearance?: CompanyAppearance | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;

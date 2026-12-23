@@ -160,6 +160,14 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - Nome, preço e código vêm do cadastro do produto. Produto de outra empresa devolve 404; produto inativo, 400.
 - Nomes longos são quebrados em até 2 linhas e cortados com reticências. Um Code 128 com mais de 21 caracteres não cabe na etiqueta e devolve 400.
 
+**Aparência da empresa** (só na API por enquanto; a tela vem depois):
+
+- O visual chega no login e em `GET /api/auth/me`, em `company.appearance`. Empresa que nunca personalizou recebe o tema padrão (`sweet`).
+- `PATCH /api/appearance` muda só os campos enviados: `theme`, `primaryColor`, `accentColor`, `background`, `headingFont`, `bodyFont` e `fontSize`. As opções estão no Swagger e em `appearance-options.enum.ts`. O tema `custom` (tema da empresa) exige `primaryColor`; as escolhas dele são mantidas ao trocar para um tema pronto.
+- `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 300 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
+- `GET` na mesma rota devolve a imagem para toda a equipe. Ela exige o token, então `<img src>` direto não funciona: busque com o cliente HTTP. `logoUpdatedAt` e `coverUpdatedAt` dizem se há imagem e quando mudou.
+- Só admins alteram. Colaboradores recebem 403.
+
 Se a API não estiver em `http://localhost:3000/api`, crie `doce-gestao/.env` a partir de `doce-gestao/.env.example` e ajuste `VITE_API_URL`.
 
 ## Scripts disponíveis
