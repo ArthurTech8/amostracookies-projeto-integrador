@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { PeriodQueryDto } from '../../common/dto/period-query.dto';
+import { lineTotalCents, roundQuantity } from '../../common/utils/quantity';
 import { ExpenseCategory } from '../expenses/entities/expense-category.enum';
 import { Expense } from '../expenses/entities/expense.entity';
+import { MeasureUnit } from '../products/entities/measure-unit.enum';
 import { Product } from '../products/entities/product.entity';
 import { PaymentMethod } from '../sales/entities/payment-method.enum';
 import { SaleItem } from '../sales/entities/sale-item.entity';
@@ -29,6 +31,7 @@ interface SalesTotalsRow {
 
 interface ItemsTotalsRow {
   unitsSold: RawNumber;
+  weightSold: RawNumber;
   costOfGoodsSold: RawNumber;
 }
 
@@ -39,6 +42,7 @@ interface ExpensesTotalsRow {
 interface ProductSalesRow {
   productId: string;
   productName: string;
+  measureUnit: MeasureUnit;
   quantity: RawNumber;
   revenue: RawNumber;
   cost: RawNumber;
@@ -59,6 +63,10 @@ interface PaymentMethodRow {
 /** Converte reais em centavos inteiros, para somar e subtrair sem erro de arredondamento. */
 function toCents(value: RawNumber): number {
   return Math.round(Number(value ?? 0) * 100);
+}
+
+function toQuantity(value: RawNumber): number {
+  return roundQuantity(Number(value ?? 0));
 }
 
 function toInteger(value: RawNumber): number {
@@ -94,8 +102,15 @@ export class ReportsService {
       this.saleItemsRepository
         .createQueryBuilder('item')
         .innerJoin('item.sale', 'sale')
-        .select('COALESCE(SUM(item.quantity), 0)', 'unitsSold')
-        .addSelect('COALESCE(SUM(item.quantity * item.unitCost), 0)', 'costOfGoodsSold')
+        .select(
+          "COALESCE(SUM(item.quantity) FILTER (WHERE item.measureUnit = 'unit'), 0)",
+          'unitsSold',
+        )
+        .addSelect(
+          "COALESCE(SUM(item.quantity) FILTER (WHERE item.measureUnit = 'kg'), 0)",
+          'weightSold',
+        )
+        .addSelect('COALESCE(SUM(ROUND(item.quantity * item.unitCost, 2)), 0)', 'costOfGoodsSold')
         .where('sale.companyId = :companyId', { companyId })
         .andWhere('sale.date BETWEEN :from AND :to', { from, to })
         .getRawOne<ItemsTotalsRow>(),
@@ -118,6 +133,7 @@ export class ReportsService {
       to,
       salesCount,
       unitsSold: toInteger(items?.unitsSold),
+      weightSold: toQuantity(items?.weightSold),
       grossSales: toCents(sales?.grossSales) / 100,
       discounts: toCents(sales?.discounts) / 100,
       revenue: revenueCents / 100,
@@ -140,13 +156,15 @@ export class ReportsService {
       .innerJoin('item.product', 'product')
       .select('item.productId', 'productId')
       .addSelect('product.name', 'productName')
+      .addSelect('item.measureUnit', 'measureUnit')
       .addSelect('SUM(item.quantity)', 'quantity')
-      .addSelect('SUM(item.quantity * item.unitPrice)', 'revenue')
-      .addSelect('SUM(item.quantity * item.unitCost)', 'cost')
+      .addSelect('SUM(ROUND(item.quantity * item.unitPrice, 2))', 'revenue')
+      .addSelect('SUM(ROUND(item.quantity * item.unitCost, 2))', 'cost')
       .where('sale.companyId = :companyId', { companyId })
       .andWhere('sale.date BETWEEN :from AND :to', { from: period.from, to: period.to })
       .groupBy('item.productId')
       .addGroupBy('product.name')
+      .addGroupBy('item.measureUnit')
       .orderBy('SUM(item.quantity)', 'DESC')
       .addOrderBy('product.name', 'ASC')
       .getRawMany<ProductSalesRow>();
@@ -157,7 +175,8 @@ export class ReportsService {
       return {
         productId: row.productId,
         productName: row.productName,
-        quantity: toInteger(row.quantity),
+        measureUnit: row.measureUnit,
+        quantity: toQuantity(row.quantity),
         revenue: revenueCents / 100,
         cost: costCents / 100,
         profit: (revenueCents - costCents) / 100,
@@ -219,18 +238,21 @@ export class ReportsService {
     });
 
     let totalUnits = 0;
+    let totalWeight = 0;
     let totalCostCents = 0;
     let belowMinimum = 0;
     const items = products.map((product): StockReportItemDto => {
-      const stockCostCents = toCents(product.cost) * product.stock;
+      const stockCostCents = lineTotalCents(product.cost, product.stock);
       const isBelowMinimum = product.stock <= product.minStock;
-      totalUnits += product.stock;
+      if (product.measureUnit === MeasureUnit.Kg) totalWeight += product.stock;
+      else totalUnits += product.stock;
       totalCostCents += stockCostCents;
       if (isBelowMinimum) belowMinimum += 1;
       return {
         productId: product.id,
         name: product.name,
         category: product.category,
+        measureUnit: product.measureUnit,
         stock: product.stock,
         minStock: product.minStock,
         cost: product.cost,
@@ -245,6 +267,7 @@ export class ReportsService {
       totals: {
         products: products.length,
         units: totalUnits,
+        weight: roundQuantity(totalWeight),
         stockCost: totalCostCents / 100,
         belowMinimum,
       },

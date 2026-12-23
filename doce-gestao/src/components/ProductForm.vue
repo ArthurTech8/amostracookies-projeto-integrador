@@ -5,7 +5,7 @@ import type { Product, ProductInput } from '../types'
 import { useConfectioneryStore } from '../stores/confectionery'
 import { useNotificationsStore } from '../stores/notifications'
 import { errorMessage } from '../services/http'
-import { currency } from '../utils/format'
+import { currency, isValidQuantity, quantityStep } from '../utils/format'
 
 const props = defineProps<{ product: Product | null }>()
 const emit = defineEmits<{ back: [] }>()
@@ -16,6 +16,7 @@ const emptyForm = (): ProductInput => ({
   name: '',
   category: 'Cupcakes',
   description: '',
+  measureUnit: 'unit',
   cost: 0,
   price: 0,
   stock: 0,
@@ -25,6 +26,9 @@ const emptyForm = (): ProductInput => ({
 const form = reactive<ProductInput>(emptyForm())
 const saving = ref(false)
 const error = ref<string | null>(null)
+const byWeight = computed(() => form.measureUnit === 'kg')
+const stockUnit = computed(() => (byWeight.value ? 'kg' : 'un.'))
+const step = computed(() => quantityStep(form.measureUnit))
 const margin = computed(() => form.price - form.cost)
 
 watch(
@@ -36,6 +40,7 @@ watch(
       name: source.name,
       category: source.category,
       description: source.description,
+      measureUnit: source.measureUnit,
       cost: source.cost,
       price: source.price,
       stock: source.stock,
@@ -50,10 +55,11 @@ function validate(): string | null {
   if (!form.name.trim()) return 'Informe o nome do produto.'
   if (!(form.price > 0)) return 'O preço de venda deve ser maior que zero.'
   if (!(form.cost >= 0)) return 'O custo não pode ser negativo.'
-  if (!Number.isInteger(form.stock) || form.stock < 0)
-    return 'O estoque deve ser um número inteiro, zero ou maior.'
-  if (!Number.isInteger(form.minStock) || form.minStock < 0)
-    return 'O estoque mínimo deve ser um número inteiro, zero ou maior.'
+  const rule = byWeight.value
+    ? 'deve ser um peso em kg, com até 3 casas decimais.'
+    : 'deve ser um número inteiro, zero ou maior.'
+  if (!isValidQuantity(form.stock, form.measureUnit)) return `O estoque ${rule}`
+  if (!isValidQuantity(form.minStock, form.measureUnit)) return `O estoque mínimo ${rule}`
   return null
 }
 
@@ -136,35 +142,37 @@ async function submit() {
       </div>
     </div>
     <div class="form-grid">
-      <label class="field"
-        >Custo unitário (R$) *<input
-          v-model.number="form.cost"
+      <label class="field span-2"
+        >Vendido por<select v-model="form.measureUnit">
+          <option value="unit">Unidade</option>
+          <option value="kg">Peso (kg)</option>
+        </select></label
+      ><label class="field"
+        >{{ byWeight ? 'Custo por kg (R$) *' : 'Custo unitário (R$) *'
+        }}<input v-model.number="form.cost" type="number" min="0" step="0.01" required /></label
+      ><label class="field"
+        >{{ byWeight ? 'Preço por kg (R$) *' : 'Preço de venda (R$) *'
+        }}<input v-model.number="form.price" type="number" min="0.01" step="0.01" required /></label
+      ><label class="field"
+        >{{ product ? 'Estoque atual' : 'Estoque inicial' }} ({{ stockUnit }})<input
+          v-model.number="form.stock"
           type="number"
           min="0"
-          step="0.01"
-          required /></label
+          :step="step" /></label
       ><label class="field"
-        >Preço de venda (R$) *<input
-          v-model.number="form.price"
-          type="number"
-          min="0.01"
-          step="0.01"
-          required /></label
-      ><label class="field"
-        >{{ product ? 'Estoque atual (un.)' : 'Estoque inicial (un.)'
-        }}<input v-model.number="form.stock" type="number" min="0" step="1" /></label
-      ><label class="field"
-        >Alerta de estoque mínimo<input
+        >Alerta de estoque mínimo ({{ stockUnit }})<input
           v-model.number="form.minStock"
           type="number"
           min="0"
-          step="1"
+          :step="step"
       /></label>
     </div>
     <div class="margin-preview">
       <div>
-        <small>Lucro bruto por unidade</small
-        ><strong :class="margin >= 0 ? 'positive' : 'negative'">{{ currency(margin) }}</strong>
+        <small>{{ byWeight ? 'Lucro bruto por kg' : 'Lucro bruto por unidade' }}</small><strong
+          :class="margin >= 0 ? 'positive' : 'negative'"
+          >{{ currency(margin) }}</strong
+        >
       </div>
       <div>
         <small>Margem sobre a venda</small

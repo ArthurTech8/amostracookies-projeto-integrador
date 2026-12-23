@@ -5,7 +5,6 @@ import {
   ArrayUnique,
   IsArray,
   IsEnum,
-  IsInt,
   IsISO8601,
   IsNumber,
   IsOptional,
@@ -15,6 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { QUANTITY_DECIMALS } from '../../../common/utils/quantity';
 import { MAX_MONEY, MAX_STOCK } from '../../products/dto/create-product.dto';
 import { PaymentMethod } from '../entities/payment-method.enum';
 
@@ -24,9 +24,12 @@ export class CreateSaleItemDto {
   @IsUUID('all', { message: 'Produto inválido.' })
   productId!: string;
 
-  /** Unidades vendidas. */
-  @IsInt({ message: 'A quantidade deve ser um número inteiro.' })
-  @Min(1, { message: 'A quantidade deve ser maior que zero.' })
+  /** Quantidade vendida: unidades inteiras, ou kg com até 3 casas. */
+  @IsNumber(
+    { maxDecimalPlaces: QUANTITY_DECIMALS, allowNaN: false, allowInfinity: false },
+    { message: 'A quantidade deve ser um número com até 3 casas decimais.' },
+  )
+  @Min(0.001, { message: 'A quantidade deve ser maior que zero.' })
   @Max(MAX_STOCK, { message: 'A quantidade é maior que a permitida.' })
   quantity!: number;
 }

@@ -12,6 +12,7 @@ import {
 import { decimalTransformer } from '../../../common/transformers/decimal.transformer';
 import { Company } from '../../companies/entities/company.entity';
 import { BarcodeType } from './barcode-type.enum';
+import { MeasureUnit } from './measure-unit.enum';
 
 @Entity('products')
 @Index('IDX_products_company', ['companyId'])
@@ -52,20 +53,43 @@ export class Product {
   })
   barcodeType!: BarcodeType;
 
-  /** Custo unitário em reais. */
+  /** Por unidade ou por kg. Define a unidade de custo, preço e estoque. */
+  @Column({
+    name: 'measure_unit',
+    type: 'enum',
+    enum: MeasureUnit,
+    enumName: 'product_measure_unit',
+    default: MeasureUnit.Unit,
+  })
+  measureUnit!: MeasureUnit;
+
+  /** Custo em reais, por unidade ou por kg. */
   @Column({ type: 'numeric', precision: 12, scale: 2, transformer: decimalTransformer })
   cost!: number;
 
-  /** Preço de venda unitário em reais. */
+  /** Preço de venda em reais, por unidade ou por kg. */
   @Column({ type: 'numeric', precision: 12, scale: 2, transformer: decimalTransformer })
   price!: number;
 
-  /** Unidades disponíveis. */
-  @Column({ type: 'integer', default: 0 })
+  /** Quantidade disponível, em unidades ou kg. */
+  @Column({
+    type: 'numeric',
+    precision: 10,
+    scale: 3,
+    default: 0,
+    transformer: decimalTransformer,
+  })
   stock!: number;
 
   /** Abaixo ou igual a este valor, o produto entra no alerta de estoque. */
-  @Column({ name: 'min_stock', type: 'integer', default: 0 })
+  @Column({
+    name: 'min_stock',
+    type: 'numeric',
+    precision: 10,
+    scale: 3,
+    default: 0,
+    transformer: decimalTransformer,
+  })
   minStock!: number;
 
   /** Produto excluído pelo usuário fica inativo, para preservar o histórico. */
