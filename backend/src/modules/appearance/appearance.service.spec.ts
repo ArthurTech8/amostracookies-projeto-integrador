@@ -83,7 +83,7 @@ describe('AppearanceService', () => {
     const content = Buffer.concat([PNG, Buffer.alloc(MAX_IMAGE_BYTES.logo)]);
     const logo = service.saveImage(COMPANY, AppearanceImageType.Logo, content);
     await expect(logo).rejects.toThrow(PayloadTooLargeException);
-    await expect(logo).rejects.toThrow('A logo deve ter no máximo 300 KB.');
+    await expect(logo).rejects.toThrow('A logo deve ter no máximo 500 KB.');
     await service.saveImage(COMPANY, AppearanceImageType.Cover, content);
     expect(repository.upsert).toHaveBeenCalledTimes(1);
   });

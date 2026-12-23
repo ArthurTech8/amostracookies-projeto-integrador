@@ -197,8 +197,8 @@ describe('Aparência por empresa (e2e)', () => {
     await call('post', LOGO, 'adminA').expect(400);
 
     for (const [path, kilobytes, message] of [
-      [LOGO, 301, 'A logo deve ter no máximo 300 KB.'],
-      [LOGO, 900, 'A logo deve ter no máximo 300 KB.'],
+      [LOGO, 501, 'A logo deve ter no máximo 500 KB.'],
+      [LOGO, 900, 'A logo deve ter no máximo 500 KB.'],
       [COVER, 900, 'A foto de capa deve ter no máximo 800 KB.'],
     ] as const) {
       const content = Buffer.concat([PNG, Buffer.alloc(kilobytes * 1024)]);

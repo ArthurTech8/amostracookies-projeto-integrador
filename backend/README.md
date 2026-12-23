@@ -156,7 +156,7 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 
 - O visual chega no login e em `GET /api/auth/me`, em `company.appearance`. Empresa que nunca personalizou recebe o tema padrão (`sweet`).
 - `PATCH /api/appearance` muda só os campos enviados: `theme`, `primaryColor`, `accentColor`, `background`, `headingFont`, `bodyFont` e `fontSize`. As opções estão no Swagger e em `appearance-options.enum.ts`. O tema `custom` (tema da empresa) exige `primaryColor`; as escolhas dele são mantidas ao trocar para um tema pronto.
-- `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 300 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
+- `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 500 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
 - `GET` na mesma rota devolve a imagem para toda a equipe. Ela exige o token, então `<img src>` direto não funciona: busque com o cliente HTTP. `logoUpdatedAt` e `coverUpdatedAt` dizem se há imagem e quando mudou.
 - Só admins alteram. Colaboradores recebem 403.
 

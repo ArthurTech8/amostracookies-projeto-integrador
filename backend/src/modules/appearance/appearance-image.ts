@@ -3,7 +3,7 @@ import { AppearanceImageType } from './entities/appearance-options.enum';
 const KB = 1024;
 
 export const MAX_IMAGE_BYTES: Record<AppearanceImageType, number> = {
-  [AppearanceImageType.Logo]: 300 * KB,
+  [AppearanceImageType.Logo]: 500 * KB,
   [AppearanceImageType.Cover]: 800 * KB,
 };
 
