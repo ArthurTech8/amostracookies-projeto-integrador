@@ -143,6 +143,14 @@ Cada usuário de uma empresa tem um perfil. As regras valem na API (`@Roles` + `
 
 Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e desativa ou reativa usuários. Ninguém pode rebaixar nem desativar o próprio usuário, e a empresa precisa ter sempre pelo menos um admin ativo. Um usuário desativado perde o acesso já na próxima requisição.
 
+**Aparência da empresa** (só na API por enquanto; a tela vem depois):
+
+- O visual chega no login e em `GET /api/auth/me`, em `company.appearance`. Empresa que nunca personalizou recebe o tema padrão (`sweet`).
+- `PATCH /api/appearance` muda só os campos enviados: `theme`, `primaryColor`, `accentColor`, `background`, `headingFont`, `bodyFont` e `fontSize`. As opções estão no Swagger e em `appearance-options.enum.ts`. O tema `custom` (tema da empresa) exige `primaryColor`; as escolhas dele são mantidas ao trocar para um tema pronto.
+- `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 500 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
+- `GET` na mesma rota devolve a imagem para toda a equipe. Ela exige o token, então `<img src>` direto não funciona: busque com o cliente HTTP. `logoUpdatedAt` e `coverUpdatedAt` dizem se há imagem e quando mudou.
+- Só admins alteram. Colaboradores recebem 403.
+
 **Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
 
 - Todo produto tem código de barras (`barcode`) e simbologia (`barcodeType`: `ean13`, `ean8` ou `code128`). O código é único dentro da empresa; duas empresas podem usar o mesmo.
@@ -151,14 +159,6 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - `GET /api/products/by-barcode?code=...` busca o produto pelo código lido no leitor. Devolve 400 se o código for inválido, 404 se não estiver cadastrado na empresa e o produto (inclusive inativo; confira `active`) se encontrar.
 - Código repetido na mesma empresa devolve 409, com o nome do produto que já usa o código.
 - A migration `AddBarcodeToProducts` dá um EAN-13 interno a cada produto que já existe, antes de tornar a coluna obrigatória. Siga as regras do passo 4: não rode essa migration no banco compartilhado antes do merge.
-
-**Aparência da empresa** (só na API por enquanto; a tela vem depois):
-
-- O visual chega no login e em `GET /api/auth/me`, em `company.appearance`. Empresa que nunca personalizou recebe o tema padrão (`sweet`).
-- `PATCH /api/appearance` muda só os campos enviados: `theme`, `primaryColor`, `accentColor`, `background`, `headingFont`, `bodyFont` e `fontSize`. As opções estão no Swagger e em `appearance-options.enum.ts`. O tema `custom` (tema da empresa) exige `primaryColor`; as escolhas dele são mantidas ao trocar para um tema pronto.
-- `POST /api/appearance/images/logo` e `.../cover` recebem a imagem no campo `file` (multipart): PNG, JPG ou WebP, com até 500 KB (logo) e 800 KB (foto de capa). O tipo é conferido pelo conteúdo; SVG é recusado. `DELETE` na mesma rota remove.
-- `GET` na mesma rota devolve a imagem para toda a equipe. Ela exige o token, então `<img src>` direto não funciona: busque com o cliente HTTP. `logoUpdatedAt` e `coverUpdatedAt` dizem se há imagem e quando mudou.
-- Só admins alteram. Colaboradores recebem 403.
 
 **Etiquetas** (só na API por enquanto; a tela da impressora virtual vem depois):
 
