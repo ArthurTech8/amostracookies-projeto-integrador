@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { PeriodQueryDto } from '../../common/dto/period-query.dto';
+import { businessToday } from '../../common/utils/business-date';
 import { lineTotalCents, roundQuantity } from '../../common/utils/quantity';
 import { ExpenseCategory } from '../expenses/entities/expense-category.enum';
 import { Expense } from '../expenses/entities/expense.entity';
@@ -76,6 +77,7 @@ function toInteger(value: RawNumber): number {
 /**
  * Relatórios da empresa do token. Somente leitura: as somas são feitas no banco,
  * sempre filtradas por `companyId` e, quando há período, pela data da venda ou da despesa.
+ * Despesas agendadas (data futura em São Paulo) ficam fora de todos os totais.
  */
 @Injectable()
 export class ReportsService {
@@ -119,6 +121,7 @@ export class ReportsService {
         .select('COALESCE(SUM(expense.amount), 0)', 'expenses')
         .where('expense.companyId = :companyId', { companyId })
         .andWhere('expense.date BETWEEN :from AND :to', { from, to })
+        .andWhere('expense.date <= :today', { today: businessToday() })
         .getRawOne<ExpensesTotalsRow>(),
     ]);
 
@@ -196,6 +199,7 @@ export class ReportsService {
       .addSelect('SUM(expense.amount)', 'total')
       .where('expense.companyId = :companyId', { companyId })
       .andWhere('expense.date BETWEEN :from AND :to', { from: period.from, to: period.to })
+      .andWhere('expense.date <= :today', { today: businessToday() })
       .groupBy('expense.category')
       .orderBy('SUM(expense.amount)', 'DESC')
       .getRawMany<ExpenseCategoryRow>();

@@ -50,7 +50,7 @@ export const useReportsStore = defineStore('reports', () => {
       case 'expenses': {
         const [byCategory, list] = await Promise.all([
           reportsService.expensesByCategory(period),
-          expensesService.list(period),
+          expensesService.list(period, 'posted'),
         ])
         expensesByCategory.value = byCategory
         expenses.value = list

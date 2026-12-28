@@ -7,3 +7,8 @@ export enum ExpenseCategory {
   Maintenance = 'maintenance',
   Other = 'other',
 }
+
+/** Categorias em que a despesa é a compra de um item cadastrado, e não uma descrição livre. */
+export function isItemCategory(category: ExpenseCategory): boolean {
+  return category === ExpenseCategory.Ingredients || category === ExpenseCategory.Packaging;
+}

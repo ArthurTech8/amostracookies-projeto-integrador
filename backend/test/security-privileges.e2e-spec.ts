@@ -10,6 +10,7 @@ import { setupApp } from '../src/app.setup';
 import { validateEnv } from '../src/config/env.validation';
 import { AuthModule } from '../src/modules/auth/auth.module';
 import { Company } from '../src/modules/companies/entities/company.entity';
+import { ExpenseItem } from '../src/modules/expenses/entities/expense-item.entity';
 import { Expense } from '../src/modules/expenses/entities/expense.entity';
 import { ExpensesModule } from '../src/modules/expenses/expenses.module';
 import { Product } from '../src/modules/products/entities/product.entity';
@@ -149,6 +150,8 @@ describe('Segurança: escalada de privilégios e injeção (e2e)', () => {
       .useValue(repo)
       .overrideProvider(getRepositoryToken(Expense))
       .useValue(empty)
+      .overrideProvider(getRepositoryToken(ExpenseItem))
+      .useValue(empty)
       .overrideProvider(getRepositoryToken(Sale))
       .useValue(empty)
       .overrideProvider(getRepositoryToken(SaleItem))
@@ -178,7 +181,7 @@ describe('Segurança: escalada de privilégios e injeção (e2e)', () => {
     await app.close();
   });
 
-  const call = (method: 'get' | 'post' | 'patch', path: string, token?: string) => {
+  const call = (method: 'get' | 'post' | 'patch' | 'delete', path: string, token?: string) => {
     const req = request(app.getHttpServer())[method](path);
     return token ? req.set('Authorization', `Bearer ${token}`) : req;
   };
@@ -219,6 +222,17 @@ describe('Segurança: escalada de privilégios e injeção (e2e)', () => {
         403,
       );
       await call('post', '/api/expenses', t.staffSales).send({}).expect(403);
+      await call('get', '/api/expense-items', t.staffSales).expect(403);
+    });
+
+    it('com a tela de despesas, vê os itens, mas só admin lança antes da data, edita e exclui', async () => {
+      const path = `/api/expenses/${ID.staffExpenses}`;
+      await call('get', '/api/expense-items', t.staffExpenses).expect(200);
+      await call('post', `${path}/post-now`, t.staffExpenses).expect(403);
+      await call('patch', path, t.staffExpenses).send({ amount: 1 }).expect(403);
+      await call('delete', path, t.staffExpenses).expect(403);
+      // Para o admin, a permissão passa e a despesa inexistente devolve 404.
+      await call('post', `${path}/post-now`, t.adminA).expect(404);
     });
 
     it('lê a tela que tem', async () => {

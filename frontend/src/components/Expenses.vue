@@ -1,60 +1,97 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { Plus, Trash2, ReceiptText, RefreshCw } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import {
+  CalendarClock,
+  CircleCheck,
+  Pencil,
+  Plus,
+  ReceiptText,
+  RefreshCw,
+  Trash2,
+} from 'lucide-vue-next'
 import ConfirmDialog from './ConfirmDialog.vue'
+import ExpenseForm from './ExpenseForm.vue'
 import { useConfectioneryStore } from '../stores/confectionery'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { errorMessage } from '../services/http'
-import type { Expense, ExpenseCategory, ExpenseInput } from '../types'
+import type { Expense, ExpenseStatus } from '../types'
 import {
-  EXPENSE_CATEGORY_LABELS,
   currency,
   dateLabel,
   expenseCategoryLabel,
-  todayISO,
+  packageQuantityLabel,
+  roundMoney,
+  unitCostLabel,
 } from '../utils/format'
 
 const store = useConfectioneryStore()
 const auth = useAuthStore()
 const notifications = useNotificationsStore()
-const emptyForm = (): ExpenseInput => ({
-  description: '',
-  category: 'fixed_bills',
-  amount: 0,
-  date: todayISO(),
-  recurring: false,
-})
-const form = reactive<ExpenseInput>(emptyForm())
-const categories = Object.entries(EXPENSE_CATEGORY_LABELS) as [ExpenseCategory, string][]
-const showForm = ref(false)
-const saving = ref(false)
+type StatusFilter = 'all' | ExpenseStatus
+const STATUS_FILTERS: [StatusFilter, string][] = [
+  ['all', 'Todas'],
+  ['posted', 'Lançadas'],
+  ['scheduled', 'Agendadas'],
+]
+const statusFilter = ref<StatusFilter>('all')
+/** Despesa em edição, `new` para cadastrar ou `null` com o formulário fechado. */
+const formTarget = ref<Expense | 'new' | null>(null)
 const toDelete = ref<Expense | null>(null)
 const deleting = ref(false)
-/** Só admin exclui despesas (regra da API). */
-const canDelete = computed(() => auth.isAdmin)
-const total = computed(() => store.expenses.reduce((sum, expense) => sum + expense.amount, 0))
-const recurringTotal = computed(() =>
+const postingId = ref<string | null>(null)
+/** Só admin edita, lança antes da data e exclui despesas (regra da API). */
+const canManage = computed(() => auth.isAdmin)
+const sum = (list: Expense[]) =>
+  roundMoney(list.reduce((total, expense) => total + expense.amount, 0))
+const posted = computed(() => store.expenses.filter((expense) => expense.status === 'posted'))
+const scheduled = computed(() => store.expenses.filter((expense) => expense.status === 'scheduled'))
+const total = computed(() => sum(posted.value))
+const recurringTotal = computed(() => sum(posted.value.filter((expense) => expense.recurring)))
+const scheduledTotal = computed(() => sum(scheduled.value))
+const visibleExpenses = computed(() =>
   store.expenses
-    .filter((expense) => expense.recurring)
-    .reduce((sum, expense) => sum + expense.amount, 0),
-)
-const sortedExpenses = computed(() =>
-  [...store.expenses].sort((a, b) => b.date.localeCompare(a.date)),
+    .filter((expense) => statusFilter.value === 'all' || expense.status === statusFilter.value)
+    .sort((a, b) => b.date.localeCompare(a.date)),
 )
 
-async function submit() {
-  if (!form.description.trim() || form.amount <= 0 || !form.date) return
-  saving.value = true
+/** Compra em uma linha: `4 × 5 kg a R$ 22,00 · Marca`. */
+function packageLabel(expense: Expense): string {
+  const { packageCount, packageSize, packageUnit, packagePrice, supplier } = expense
+  if (!packageCount || !packageSize || !packageUnit || !packagePrice) return ''
+  const size = packageQuantityLabel(packageSize, packageUnit)
+  const text = `${packageCount} × ${size} a ${currency(packagePrice)}`
+  return supplier ? `${text} · ${supplier}` : text
+}
+
+/** Total e custo da compra: `20 kg · R$ 4,40/kg`. */
+function costLabel({ totalQuantity, quantityUnit, unitCost }: Expense): string {
+  if (totalQuantity === null || !quantityUnit || unitCost === null) return ''
+  return `${packageQuantityLabel(totalQuantity, quantityUnit)} · ${unitCostLabel(unitCost, quantityUnit)}`
+}
+
+function edit(expense: Expense) {
+  formTarget.value = expense
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+/** Volta para "Todas" para a despesa salva não ficar escondida pelo filtro. */
+function onSaved() {
+  formTarget.value = null
+  statusFilter.value = 'all'
+}
+
+async function postNow(expense: Expense) {
+  postingId.value = expense.id
   try {
-    await store.saveExpense({ ...form, description: form.description.trim() })
-    notifications.success('Despesa registrada.')
-    Object.assign(form, emptyForm())
-    showForm.value = false
+    await store.postExpenseNow(expense.id)
+    // O formulário aberto desta despesa ficaria com a data antiga.
+    if (formTarget.value !== 'new' && formTarget.value?.id === expense.id) formTarget.value = null
+    notifications.success(`A despesa "${expense.description}" foi lançada com a data de hoje.`)
   } catch (error) {
     notifications.error(errorMessage(error))
   } finally {
-    saving.value = false
+    postingId.value = null
   }
 }
 
@@ -64,6 +101,9 @@ async function confirmDelete() {
   try {
     await store.deleteExpense(toDelete.value.id)
     notifications.success(`A despesa "${toDelete.value.description}" foi excluída.`)
+    if (formTarget.value !== 'new' && formTarget.value?.id === toDelete.value.id) {
+      formTarget.value = null
+    }
     toDelete.value = null
   } catch (error) {
     notifications.error(errorMessage(error))
@@ -80,17 +120,16 @@ async function confirmDelete() {
       <h1>Despesas</h1>
       <p class="muted">Registre contas fixas e gastos variáveis da confeitaria.</p>
     </div>
-    <button class="primary-btn" @click="showForm = !showForm">
+    <button class="primary-btn" @click="formTarget = formTarget === 'new' ? null : 'new'">
       <Plus :size="18" /> Nova despesa
     </button>
   </div>
-  <div class="summary-grid two">
+  <div class="summary-grid three">
     <article class="metric-card">
       <div class="metric-top">
-        <span>Total cadastrado</span
-        ><span class="metric-icon peach"><ReceiptText :size="18" /></span>
+        <span>Total lançado</span><span class="metric-icon peach"><ReceiptText :size="18" /></span>
       </div>
-      <strong>{{ currency(total) }}</strong><small>Soma dos lançamentos registrados</small>
+      <strong>{{ currency(total) }}</strong><small>Sem contar as despesas agendadas</small>
     </article>
     <article class="metric-card">
       <div class="metric-top">
@@ -98,55 +137,43 @@ async function confirmDelete() {
         ><span class="metric-icon pink"><ReceiptText :size="18" /></span>
       </div>
       <strong>{{ currency(recurringTotal) }}</strong><small
-        >Contas marcadas como fixas/recorrentes</small
+        >Lançadas e marcadas como fixas/recorrentes</small
+      >
+    </article>
+    <article class="metric-card">
+      <div class="metric-top">
+        <span>Despesas agendadas</span
+        ><span class="metric-icon lilac"><CalendarClock :size="18" /></span>
+      </div>
+      <strong>{{ currency(scheduledTotal) }}</strong><small
+        >{{ scheduled.length }} despesa(s) com data futura</small
       >
     </article>
   </div>
-  <form v-if="showForm" class="panel inline-form" @submit.prevent="submit">
-    <div class="panel-heading">
-      <div>
-        <h2>Adicionar despesa</h2>
-        <p class="muted">Informe os dados do gasto.</p>
-      </div>
-    </div>
-    <div class="form-grid">
-      <label class="field span-2"
-        >Descrição *<input
-          v-model="form.description"
-          required
-          maxlength="120"
-          placeholder="Ex.: Compra de embalagens" /></label
-      ><label class="field"
-        >Categoria<select v-model="form.category">
-          <option v-for="[value, label] in categories" :key="value" :value="value">
-            {{ label }}
-          </option>
-        </select></label
-      ><label class="field"
-        >Valor (R$) *<input
-          v-model.number="form.amount"
-          type="number"
-          min="0.01"
-          step="0.01"
-          required /></label
-      ><label class="field">Data *<input v-model="form.date" type="date" required /></label
-      ><label class="check-field align-end"
-        ><input v-model="form.recurring" type="checkbox" /> Despesa fixa/recorrente</label
-      >
-    </div>
-    <div class="form-actions">
-      <button type="button" class="secondary-btn" :disabled="saving" @click="showForm = false">
-        Cancelar</button
-      ><button class="primary-btn" type="submit" :disabled="saving">
-        {{ saving ? 'Salvando...' : 'Salvar despesa' }}
-      </button>
-    </div>
-  </form>
+  <ExpenseForm
+    v-if="formTarget"
+    :key="formTarget === 'new' ? 'new' : formTarget.id"
+    :expense="formTarget === 'new' ? null : formTarget"
+    @close="formTarget = null"
+    @saved="onSaved"
+  />
   <section class="panel table-panel">
-    <div class="panel-heading">
+    <div class="panel-heading wrap-heading">
       <div>
         <h2>Histórico de despesas</h2>
         <p class="muted">Lançamentos da empresa, dos mais recentes para os mais antigos.</p>
+      </div>
+      <div class="period-switch" role="group" aria-label="Situação das despesas">
+        <button
+          v-for="[value, label] in STATUS_FILTERS"
+          :key="value"
+          type="button"
+          :class="{ selected: statusFilter === value }"
+          :aria-pressed="statusFilter === value"
+          @click="statusFilter = value"
+        >
+          {{ label }}
+        </button>
       </div>
     </div>
     <div v-if="store.expensesStatus === 'loading'" class="empty-state">
@@ -159,41 +186,80 @@ async function confirmDelete() {
         <RefreshCw :size="14" /> Tentar de novo
       </button>
     </div>
-    <div v-else-if="sortedExpenses.length" class="table-wrap">
+    <div v-else-if="visibleExpenses.length" class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Descrição</th>
+            <th>Item ou descrição</th>
             <th>Categoria</th>
             <th>Data</th>
+            <th>Situação</th>
             <th>Tipo</th>
             <th>Valor</th>
-            <th v-if="canDelete">Ação</th>
+            <th v-if="canManage">Ações</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="expense in sortedExpenses" :key="expense.id">
+          <tr v-for="expense in visibleExpenses" :key="expense.id">
             <td>
               <strong>{{ expense.description }}</strong>
+              <template v-if="expense.item">
+                <span class="table-sub">{{ packageLabel(expense) }}</span>
+                <span class="table-sub">{{ costLabel(expense) }}</span>
+              </template>
             </td>
             <td>{{ expenseCategoryLabel(expense.category) }}</td>
             <td>{{ dateLabel(expense.date) }}</td>
+            <td>
+              <span class="status" :class="{ scheduled: expense.status === 'scheduled' }">{{
+                expense.status === 'scheduled' ? 'Agendada' : 'Lançada'
+              }}</span>
+            </td>
             <td>
               <span class="status" :class="{ recurring: expense.recurring }">{{
                 expense.recurring ? 'Recorrente' : 'Variável'
               }}</span>
             </td>
             <td class="table-money">{{ currency(expense.amount) }}</td>
-            <td v-if="canDelete">
-              <button class="icon-btn danger" title="Excluir" @click="toDelete = expense">
-                <Trash2 :size="16" />
-              </button>
+            <td v-if="canManage">
+              <div class="action-buttons">
+                <button
+                  v-if="expense.status === 'scheduled'"
+                  class="small-btn"
+                  :disabled="postingId !== null"
+                  @click="postNow(expense)"
+                >
+                  <CircleCheck :size="14" /> Lançar agora
+                </button>
+                <button
+                  class="icon-btn"
+                  title="Editar"
+                  :aria-label="`Editar ${expense.description}`"
+                  @click="edit(expense)"
+                >
+                  <Pencil :size="16" />
+                </button>
+                <button
+                  class="icon-btn danger"
+                  title="Excluir"
+                  :aria-label="`Excluir ${expense.description}`"
+                  @click="toDelete = expense"
+                >
+                  <Trash2 :size="16" />
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <div v-else class="empty-state"><p>Nenhuma despesa cadastrada.</p></div>
+    <div v-else class="empty-state">
+      <p>
+        {{
+          store.expenses.length ? 'Nenhuma despesa nesta situação.' : 'Nenhuma despesa cadastrada.'
+        }}
+      </p>
+    </div>
   </section>
   <ConfirmDialog
     :open="toDelete !== null"

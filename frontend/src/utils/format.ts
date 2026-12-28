@@ -1,4 +1,6 @@
 import type {
+  BaseUnit,
+  PackageUnit,
   ExpenseCategory,
   MeasureUnit,
   PaymentMethod,
@@ -71,6 +73,9 @@ export const isValidQuantity = (value: unknown, unit: MeasureUnit): value is num
 /** Passo do campo de quantidade. */
 export const quantityStep = (unit: MeasureUnit) => (unit === 'kg' ? '0.001' : '1')
 
+/** Arredonda para centavos, para calcular dinheiro sem sobras de ponto flutuante. */
+export const roundMoney = (value: number) => Math.round(value * 100) / 100
+
 /** Valor da linha em reais, arredondado em centavos como a API faz. */
 export const lineTotal = (price: number, quantity: number) =>
   Math.round((Math.round(price * 100) * Math.round(quantity * 1000)) / 1000) / 100
@@ -82,6 +87,67 @@ export const todayISO = () => {
   const now = new Date()
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
   return local.toISOString().slice(0, 10)
+}
+
+/** Data de hoje em São Paulo: é ela que decide se uma despesa está agendada ou lançada. */
+export const todayInSaoPaulo = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+
+/** Categorias em que se escolhe um item cadastrado em vez de escrever a descrição. */
+export const isItemCategory = (category: ExpenseCategory | '') =>
+  category === 'ingredients' || category === 'packaging'
+
+export const BASE_UNIT_LABELS: Record<BaseUnit, string> = {
+  g: 'Peso (g)',
+  ml: 'Volume (ml)',
+  un: 'Unidade (un)',
+}
+
+export const PACKAGE_UNIT_LABELS: Record<PackageUnit, string> = {
+  kg: 'kg',
+  g: 'g',
+  l: 'L',
+  ml: 'ml',
+  un: 'un',
+}
+
+/** Unidades de pacote que servem para cada unidade base; a primeira é a sugerida. */
+export const PACKAGE_UNITS: Record<BaseUnit, PackageUnit[]> = {
+  g: ['kg', 'g'],
+  ml: ['l', 'ml'],
+  un: ['un'],
+}
+
+/** Quantidade de compra: `20 kg`, `0,395 L`, `100 un`. */
+export const packageQuantityLabel = (value: number, unit: PackageUnit) =>
+  `${value.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${PACKAGE_UNIT_LABELS[unit]}`
+
+/** Custo por kg, L ou un: `R$ 4,40/kg`. Usa até 4 casas, porque uma embalagem pode custar centavos. */
+export const unitCostLabel = (value: number, unit: PackageUnit) =>
+  `${value.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  })}/${PACKAGE_UNIT_LABELS[unit]}`
+
+/** Prévia da compra, com as mesmas contas da API (que recalcula tudo ao salvar). */
+export const packagePreview = (count: number, size: number, unit: PackageUnit, price: number) => {
+  const divisor = unit === 'g' || unit === 'ml' ? 1000 : 1
+  const quantityUnit: PackageUnit = unit === 'g' ? 'kg' : unit === 'ml' ? 'l' : unit
+  const cents = Math.round(price * 100)
+  const sizeThousandths = Math.round(size * 1000)
+  return {
+    total: (count * cents) / 100,
+    totalQuantity: (count * sizeThousandths) / (1000 * divisor),
+    quantityUnit,
+    unitCost: Math.round((cents * 100_000 * divisor) / sizeThousandths) / 10_000,
+  }
 }
 
 export const expenseCategoryLabel = (category: ExpenseCategory) => EXPENSE_CATEGORY_LABELS[category]

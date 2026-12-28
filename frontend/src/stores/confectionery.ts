@@ -1,10 +1,19 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { expensesService } from '../services/expenses.service'
+import { expenseItemsService, expensesService } from '../services/expenses.service'
 import { errorMessage } from '../services/http'
 import { productsService } from '../services/products.service'
 import { salesService } from '../services/sales.service'
-import type { Expense, ExpenseInput, Product, ProductInput, Sale, SaleInput } from '../types'
+import type {
+  Expense,
+  ExpenseInput,
+  ExpenseItem,
+  ExpenseItemInput,
+  Product,
+  ProductInput,
+  Sale,
+  SaleInput,
+} from '../types'
 
 type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -16,6 +25,8 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
   const expenses = ref<Expense[]>([])
   const expensesStatus = ref<LoadStatus>('idle')
   const expensesError = ref<string | null>(null)
+  /** Ingredientes e embalagens; carregados quando a tela de Despesas abre. */
+  const expenseItems = ref<ExpenseItem[]>([])
   const sales = ref<Sale[]>([])
   const salesStatus = ref<LoadStatus>('idle')
   const salesError = ref<string | null>(null)
@@ -80,12 +91,34 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
   /** Limpa as despesas ao sair, para não mostrar dados de outra empresa no próximo login. */
   function resetExpenses() {
     expenses.value = []
+    expenseItems.value = []
     expensesStatus.value = 'idle'
     expensesError.value = null
   }
 
-  async function saveExpense(input: ExpenseInput) {
-    expenses.value.unshift(await expensesService.create(input))
+  function replaceExpense(updated: Expense) {
+    expenses.value = expenses.value.map((item) => (item.id === updated.id ? updated : item))
+  }
+
+  async function saveExpense(input: ExpenseInput, id?: string) {
+    if (id) replaceExpense(await expensesService.update(id, input))
+    else expenses.value.unshift(await expensesService.create(input))
+  }
+
+  async function postExpenseNow(id: string) {
+    replaceExpense(await expensesService.postNow(id))
+  }
+
+  async function loadExpenseItems() {
+    expenseItems.value = await expenseItemsService.list()
+  }
+
+  async function createExpenseItem(input: ExpenseItemInput) {
+    const item = await expenseItemsService.create(input)
+    expenseItems.value = [...expenseItems.value, item].sort((a, b) =>
+      a.name.localeCompare(b.name, 'pt-BR'),
+    )
+    return item
   }
 
   async function deleteExpense(id: string) {
@@ -134,6 +167,7 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
     expenses,
     expensesStatus,
     expensesError,
+    expenseItems,
     sales,
     salesStatus,
     salesError,
@@ -147,6 +181,9 @@ export const useConfectioneryStore = defineStore('confectionery', () => {
     loadExpenses,
     resetExpenses,
     saveExpense,
+    postExpenseNow,
+    loadExpenseItems,
+    createExpenseItem,
     deleteExpense,
     loadSales,
     resetSales,

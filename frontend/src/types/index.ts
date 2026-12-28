@@ -78,18 +78,71 @@ export interface UserUpdateInput {
 export type ExpenseCategory =
   'fixed_bills' | 'ingredients' | 'packaging' | 'transport' | 'maintenance' | 'other'
 
+/** Agendada (data futura em São Paulo, fora dos totais) ou lançada. */
+export type ExpenseStatus = 'scheduled' | 'posted'
+
+/** Unidade base do ingrediente ou embalagem: peso, volume ou unidade. */
+export type BaseUnit = 'g' | 'ml' | 'un'
+
+/** Unidade do tamanho do pacote. */
+export type PackageUnit = 'kg' | 'g' | 'l' | 'ml' | 'un'
+
+/** Ingrediente ou embalagem cadastrado para as compras. */
+export interface ExpenseItem {
+  id: string
+  name: string
+  baseUnit: BaseUnit
+}
+
+export type ExpenseItemInput = Omit<ExpenseItem, 'id'>
+
 export interface Expense {
   id: string
+  /** Texto livre ou, na compra de um item, o nome do item. */
   description: string
   category: ExpenseCategory
   amount: number
   /** Data sem hora, no formato AAAA-MM-DD. */
   date: string
   recurring: boolean
+  status: ExpenseStatus
+  /** Os campos abaixo são nulos quando a despesa não é a compra de um item cadastrado. */
+  item: ExpenseItem | null
+  packageCount: number | null
+  packageSize: number | null
+  packageUnit: PackageUnit | null
+  packagePrice: number | null
+  supplier: string | null
+  /** Quantidade total, em `quantityUnit` (kg, l ou un). */
+  totalQuantity: number | null
+  quantityUnit: PackageUnit | null
+  /** Custo por `quantityUnit`, com até 4 casas. */
+  unitCost: number | null
 }
 
-/** Dados do formulário de despesa (sem o id). */
-export type ExpenseInput = Omit<Expense, 'id'>
+interface ExpenseBaseInput {
+  category: ExpenseCategory
+  date: string
+  recurring: boolean
+}
+
+/** Despesa com descrição e valor. */
+export interface PlainExpenseInput extends ExpenseBaseInput {
+  description: string
+  amount: number
+}
+
+/** Compra de um item cadastrado: a API calcula o valor total. */
+export interface PackageExpenseInput extends ExpenseBaseInput {
+  itemId: string
+  packageCount: number
+  packageSize: number
+  packageUnit: PackageUnit
+  packagePrice: number
+  supplier: string
+}
+
+export type ExpenseInput = PlainExpenseInput | PackageExpenseInput
 
 /** Dados enviados para registrar uma venda. Preço e custo vêm do cadastro do produto na API. */
 export interface SaleInput {

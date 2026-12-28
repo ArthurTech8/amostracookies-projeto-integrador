@@ -266,6 +266,9 @@ button:disabled {
 .summary-grid.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.summary-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .metric-card,
 .panel {
   background: #fff;
@@ -511,6 +514,43 @@ button:disabled {
 .status.recurring {
   background: #fff1f3;
   color: #bd6683;
+}
+.status.scheduled {
+  background: #fff4e5;
+  color: #a86d22;
+}
+/* Despesas: filtro do histórico, item, novo item e aviso de agendamento no formulário */
+.wrap-heading {
+  flex-wrap: wrap;
+}
+.field-with-action {
+  display: flex;
+  gap: 8px;
+}
+.field-with-action select {
+  flex: 1;
+}
+.field-with-action .small-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.new-item-box {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  background: #fff8f7;
+  border: 1px solid #f6e9e8;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.schedule-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 11px;
+  color: #a86d22;
 }
 .table-wrap {
   width: 100%;
@@ -1107,7 +1147,11 @@ td strong {
   .add-cart {
     flex: 1;
   }
-  .summary-grid.two {
+  .summary-grid.two,
+  .summary-grid.three {
+    grid-template-columns: 1fr;
+  }
+  .new-item-box {
     grid-template-columns: 1fr;
   }
   .form-actions {
