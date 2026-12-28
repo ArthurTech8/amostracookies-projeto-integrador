@@ -1,8 +1,13 @@
+/** Como o produto é vendido: por unidade ou por peso (kg). */
+export type MeasureUnit = 'unit' | 'kg'
+
 export interface Product {
   id: string
   name: string
   category: string
   description: string
+  /** Unidade de custo, preço e estoque. */
+  measureUnit: MeasureUnit
   cost: number
   price: number
   stock: number
@@ -98,6 +103,7 @@ export interface SaleInput {
 export interface SaleItem {
   productId: string
   productName: string
+  measureUnit: MeasureUnit
   quantity: number
   unitPrice: number
   unitCost: number
@@ -127,6 +133,8 @@ export interface ReportSummary {
   to: string
   salesCount: number
   unitsSold: number
+  /** Peso vendido, em kg. */
+  weightSold: number
   grossSales: number
   discounts: number
   revenue: number
@@ -141,6 +149,7 @@ export interface ReportSummary {
 export interface ProductSalesReportItem {
   productId: string
   productName: string
+  measureUnit: MeasureUnit
   quantity: number
   revenue: number
   cost: number
@@ -169,6 +178,7 @@ export interface StockReportItem {
   productId: string
   name: string
   category: string
+  measureUnit: MeasureUnit
   stock: number
   minStock: number
   cost: number
@@ -179,7 +189,13 @@ export interface StockReportItem {
 
 export interface StockReport {
   items: StockReportItem[]
-  totals: { products: number; units: number; stockCost: number; belowMinimum: number }
+  totals: {
+    products: number
+    units: number
+    weight: number
+    stockCost: number
+    belowMinimum: number
+  }
 }
 
 export type Period = 'daily' | 'weekly' | 'monthly'

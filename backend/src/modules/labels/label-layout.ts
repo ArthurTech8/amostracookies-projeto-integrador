@@ -1,4 +1,5 @@
 import { BarcodeType } from '../products/entities/barcode-type.enum';
+import { MeasureUnit } from '../products/entities/measure-unit.enum';
 import { barcodeModules, QUIET_ZONE } from './barcode-modules';
 
 /**
@@ -51,6 +52,8 @@ export interface LabelLayout {
 export interface LabelProduct {
   name: string;
   price: number;
+  /** Produto por kg sai com `/kg` depois do preço. */
+  measureUnit?: MeasureUnit;
   barcode: string;
   barcodeType: BarcodeType;
 }
@@ -112,7 +115,7 @@ export function layoutLabel(product: LabelProduct): LabelLayout {
     left: MARGIN,
     top: PRICE_TOP,
     fontHeight: PRICE_FONT,
-    text: formatPrice(product.price),
+    text: `${formatPrice(product.price)}${product.measureUnit === MeasureUnit.Kg ? '/kg' : ''}`,
   });
 
   const modules = barcodeModules(product.barcode, product.barcodeType);

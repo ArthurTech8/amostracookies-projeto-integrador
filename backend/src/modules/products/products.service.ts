@@ -7,6 +7,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { Company } from '../companies/entities/company.entity';
+import { SaleItem } from '../sales/entities/sale-item.entity';
 import {
   buildInternalEan13,
   INTERNAL_EAN13_PREFIX,
@@ -18,7 +19,9 @@ import {
 import { CreateProductDto, MAX_STOCK } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { BarcodeType } from './entities/barcode-type.enum';
+import { MeasureUnit } from './entities/measure-unit.enum';
 import { Product } from './entities/product.entity';
+import { requireValidQuantity } from './measure-unit';
 
 const PRODUCT_NOT_FOUND = 'Produto não encontrado.';
 const BARCODE_UNIQUE_INDEX = 'UQ_products_company_barcode';
@@ -81,6 +84,11 @@ export class ProductsService {
 
   /** Cadastra o produto. Sem código de barras, gera um EAN-13 interno na mesma transação. */
   async create(companyId: string, dto: CreateProductDto): Promise<Product> {
+    const measureUnit = dto.measureUnit ?? MeasureUnit.Unit;
+    const stock = dto.stock ?? 0;
+    const minStock = dto.minStock ?? 0;
+    requireValidQuantity(stock, measureUnit, 'O estoque');
+    requireValidQuantity(minStock, measureUnit, 'O estoque mínimo');
     try {
       return await this.dataSource.transaction(async (manager) => {
         const barcode =
@@ -94,10 +102,11 @@ export class ProductsService {
           barcode: barcode.value,
           barcodeType: barcode.type,
           description: dto.description ?? '',
+          measureUnit,
           cost: dto.cost,
           price: dto.price,
-          stock: dto.stock ?? 0,
-          minStock: dto.minStock ?? 0,
+          stock,
+          minStock,
           active: dto.active ?? true,
         });
         return manager.save(product);
@@ -120,6 +129,7 @@ export class ProductsService {
       product.barcode = barcode.value;
       product.barcodeType = barcode.type;
     }
+    await this.changeMeasureUnit(product, dto.measureUnit);
     if (dto.name !== undefined) product.name = dto.name;
     if (dto.category !== undefined) product.category = dto.category;
     if (dto.description !== undefined) product.description = dto.description;
@@ -128,6 +138,8 @@ export class ProductsService {
     if (dto.stock !== undefined) product.stock = dto.stock;
     if (dto.minStock !== undefined) product.minStock = dto.minStock;
     if (dto.active !== undefined) product.active = dto.active;
+    requireValidQuantity(product.stock, product.measureUnit, 'O estoque');
+    requireValidQuantity(product.minStock, product.measureUnit, 'O estoque mínimo');
     try {
       return await this.productsRepository.save(product);
     } catch (error) {
@@ -143,14 +155,32 @@ export class ProductsService {
     return this.productsRepository.save(product);
   }
 
-  /** Soma unidades ao estoque de forma atômica (sem risco de perder entradas simultâneas). */
+  /** Soma unidades ou kg ao estoque de forma atômica (sem risco de perder entradas simultâneas). */
   async addStock(companyId: string, id: string, quantity: number): Promise<Product> {
     const product = await this.findOne(companyId, id);
+    requireValidQuantity(quantity, product.measureUnit, 'A quantidade');
     if (product.stock + quantity > MAX_STOCK) {
       throw new BadRequestException('O estoque ficaria maior que o permitido.');
     }
     await this.productsRepository.increment({ id, companyId }, 'stock', quantity);
     return this.findOne(companyId, id);
+  }
+
+  /**
+   * Troca a unidade só enquanto não há vendas: depois disso, misturaria unidades com kg nos relatórios
+   * e na devolução de estoque de uma venda excluída.
+   */
+  private async changeMeasureUnit(product: Product, measureUnit?: MeasureUnit): Promise<void> {
+    if (!measureUnit || measureUnit === product.measureUnit) return;
+    const sold = await this.productsRepository.manager.exists(SaleItem, {
+      where: { productId: product.id, sale: { companyId: product.companyId } },
+    });
+    if (sold) {
+      throw new ConflictException(
+        'Este produto já tem vendas, então a forma de venda não pode mudar. Cadastre um novo produto.',
+      );
+    }
+    product.measureUnit = measureUnit;
   }
 
   /**

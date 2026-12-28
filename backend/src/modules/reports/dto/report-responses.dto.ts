@@ -1,4 +1,5 @@
 import { ExpenseCategory } from '../../expenses/entities/expense-category.enum';
+import { MeasureUnit } from '../../products/entities/measure-unit.enum';
 import { PaymentMethod } from '../../sales/entities/payment-method.enum';
 
 /** Totais do período. Valores em reais, com 2 casas decimais. */
@@ -12,8 +13,11 @@ export class ReportSummaryDto {
   /** Quantidade de vendas. */
   salesCount!: number;
 
-  /** Unidades vendidas, somando todos os itens. */
+  /** Unidades vendidas, somando os itens vendidos por unidade. */
   unitsSold!: number;
+
+  /** Peso vendido em kg, somando os itens vendidos por peso. */
+  weightSold!: number;
 
   /** Soma dos itens das vendas, antes dos descontos. */
   grossSales!: number;
@@ -47,7 +51,10 @@ export class ProductSalesReportItemDto {
   /** Nome atual do produto. */
   productName!: string;
 
-  /** Unidades vendidas. */
+  /** Unidade da quantidade: `unit` ou `kg`. */
+  measureUnit!: MeasureUnit;
+
+  /** Quantidade vendida, em unidades ou kg. */
   quantity!: number;
 
   /** Receita dos itens pelo preço de venda, antes dos descontos (o desconto é da venda inteira). */
@@ -88,19 +95,22 @@ export class StockReportItemDto {
   name!: string;
   category!: string;
 
-  /** Unidades disponíveis. */
+  /** Unidade do estoque: `unit` ou `kg`. */
+  measureUnit!: MeasureUnit;
+
+  /** Quantidade disponível, em unidades ou kg. */
   stock!: number;
 
   /** Estoque mínimo cadastrado. */
   minStock!: number;
 
-  /** Custo unitário. */
+  /** Custo por unidade ou por kg. */
   cost!: number;
 
-  /** Preço de venda unitário. */
+  /** Preço de venda por unidade ou por kg. */
   price!: number;
 
-  /** Custo do estoque parado: custo unitário × unidades. */
+  /** Custo do estoque parado: custo × quantidade. */
   stockCost!: number;
 
   /** Verdadeiro quando o estoque está igual ou abaixo do mínimo. */
@@ -112,8 +122,11 @@ export class StockReportTotalsDto {
   /** Quantidade de produtos ativos. */
   products!: number;
 
-  /** Unidades em estoque, somando todos os produtos. */
+  /** Unidades em estoque, somando os produtos vendidos por unidade. */
   units!: number;
+
+  /** Peso em estoque (kg), somando os produtos vendidos por peso. */
+  weight!: number;
 
   /** Custo total do estoque. */
   stockCost!: number;

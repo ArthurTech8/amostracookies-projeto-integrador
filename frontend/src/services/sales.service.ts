@@ -23,6 +23,7 @@ function toSale(api: ApiSale): Sale {
     items: api.items.map((item) => ({
       productId: item.productId,
       productName: item.productName,
+      measureUnit: item.measureUnit,
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       unitCost: item.unitCost,

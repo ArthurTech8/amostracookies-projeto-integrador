@@ -11,6 +11,7 @@ import {
 import { Company } from '../companies/entities/company.entity';
 import type { CreateProductDto } from './dto/create-product.dto';
 import { BarcodeType } from './entities/barcode-type.enum';
+import { MeasureUnit } from './entities/measure-unit.enum';
 import { Product } from './entities/product.entity';
 import { ProductsService } from './products.service';
 
@@ -22,6 +23,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     companyId: COMPANY_ID,
     name: 'Cupcake',
     category: 'Cupcakes',
+    measureUnit: MeasureUnit.Unit,
     barcode: '7891000315507',
     barcodeType: BarcodeType.Ean13,
     description: '',
@@ -77,6 +79,7 @@ describe('ProductsService', () => {
       Object.assign(new Product(), data),
     ),
     save: jest.fn((product: Product) => Promise.resolve(product)),
+    exists: jest.fn<Promise<boolean>, [EntityTarget<unknown>, FindManyOptions]>(),
     createQueryBuilder: jest.fn((): FakeQueryBuilder => queryBuilder),
   };
 
@@ -186,6 +189,55 @@ describe('ProductsService', () => {
     repository.findOne.mockResolvedValue(makeProduct({ stock: 999_999 }));
 
     await expect(service.addStock(COMPANY_ID, 'product-1', 5)).rejects.toThrow(BadRequestException);
+  });
+
+  describe('produto vendido por peso', () => {
+    it('sem informar a unidade, cadastra por unidade', async () => {
+      expect((await service.create(COMPANY_ID, dto)).measureUnit).toBe(MeasureUnit.Unit);
+    });
+
+    it('aceita estoque em gramas só quando é vendido por kg', async () => {
+      const product = await service.create(COMPANY_ID, {
+        ...dto,
+        measureUnit: MeasureUnit.Kg,
+        stock: 1.35,
+      });
+
+      expect(product).toMatchObject({ measureUnit: MeasureUnit.Kg, stock: 1.35 });
+      await expect(service.create(COMPANY_ID, { ...dto, stock: 1.35 })).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('troca a unidade enquanto o produto não tem vendas', async () => {
+      repository.findOne.mockResolvedValue(makeProduct());
+      manager.exists.mockResolvedValue(false);
+
+      const product = await service.update(COMPANY_ID, 'product-1', {
+        measureUnit: MeasureUnit.Kg,
+      });
+
+      expect(product.measureUnit).toBe(MeasureUnit.Kg);
+    });
+
+    it('não troca a unidade de um produto que já tem vendas', async () => {
+      repository.findOne.mockResolvedValue(makeProduct());
+      manager.exists.mockResolvedValue(true);
+
+      await expect(
+        service.update(COMPANY_ID, 'product-1', { measureUnit: MeasureUnit.Kg }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('recusa entrada de estoque quebrada em produto por unidade', async () => {
+      repository.findOne.mockResolvedValue(makeProduct());
+
+      await expect(service.addStock(COMPANY_ID, 'product-1', 0.5)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(repository.increment).not.toHaveBeenCalled();
+    });
   });
 
   describe('código de barras no cadastro', () => {

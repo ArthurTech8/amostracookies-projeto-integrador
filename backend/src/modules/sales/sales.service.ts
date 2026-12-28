@@ -2,8 +2,10 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Between, DataSource, In, Repository } from 'typeorm';
 import type { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
+import { lineTotalCents } from '../../common/utils/quantity';
 import { MAX_MONEY } from '../products/dto/create-product.dto';
 import { Product } from '../products/entities/product.entity';
+import { requireValidQuantity } from '../products/measure-unit';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { SaleItem } from './entities/sale-item.entity';
 import { Sale } from './entities/sale.entity';
@@ -61,13 +63,15 @@ export class SalesService {
       const items = dto.items.map((item) => {
         const product = productsById.get(item.productId);
         if (!product) throw new NotFoundException('Produto não encontrado ou inativo.');
+        requireValidQuantity(item.quantity, product.measureUnit, `A quantidade de ${product.name}`);
         if (product.stock < item.quantity) {
           throw new BadRequestException(`Estoque insuficiente para ${product.name}.`);
         }
-        subtotalCents += toCents(product.price) * item.quantity;
+        subtotalCents += lineTotalCents(product.price, item.quantity);
         return manager.create(SaleItem, {
           productId: product.id,
           productName: product.name,
+          measureUnit: product.measureUnit,
           quantity: item.quantity,
           unitPrice: product.price,
           unitCost: product.cost,
@@ -101,7 +105,7 @@ export class SalesService {
     });
   }
 
-  /** Exclui a venda e devolve ao estoque as unidades vendidas, na mesma transação. */
+  /** Exclui a venda e devolve ao estoque as quantidades vendidas, na mesma transação. */
   async remove(companyId: string, id: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // Trava a venda: duas exclusões simultâneas não devolvem o estoque duas vezes.

@@ -7,7 +7,9 @@ import {
   dateLabel,
   expenseCategoryLabel,
   paymentMethodLabel,
+  quantityLabel,
   todayISO,
+  totalQuantityLabel,
 } from '../utils/format'
 
 const reports = useReportsStore()
@@ -54,6 +56,7 @@ function csvRows(): string[][] {
         ['Indicador', 'Valor'],
         ['Vendas', String(data.salesCount)],
         ['Unidades vendidas', String(data.unitsSold)],
+        ['Peso vendido (kg)', String(data.weightSold)],
         ['Vendas brutas (R$)', money(data.grossSales)],
         ['Descontos (R$)', money(data.discounts)],
         ['Faturamento (R$)', money(data.revenue)],
@@ -66,9 +69,17 @@ function csvRows(): string[][] {
     }
     case 'sales':
       return [
-        ['Produto', 'Quantidade', 'Faturamento bruto (R$)', 'Custo (R$)', 'Lucro bruto (R$)'],
+        [
+          'Produto',
+          'Unidade',
+          'Quantidade',
+          'Faturamento bruto (R$)',
+          'Custo (R$)',
+          'Lucro bruto (R$)',
+        ],
         ...reports.productSales.map((item) => [
           item.productName,
+          item.measureUnit === 'kg' ? 'kg' : 'un.',
           String(item.quantity),
           money(item.revenue),
           money(item.cost),
@@ -97,10 +108,19 @@ function csvRows(): string[][] {
       ]
     case 'stock':
       return [
-        ['Produto', 'Categoria', 'Quantidade', 'Estoque mínimo', 'Custo parado (R$)', 'Situação'],
+        [
+          'Produto',
+          'Categoria',
+          'Unidade',
+          'Quantidade',
+          'Estoque mínimo',
+          'Custo parado (R$)',
+          'Situação',
+        ],
         ...(reports.stock?.items ?? []).map((item) => [
           item.name,
           item.category,
+          item.measureUnit === 'kg' ? 'kg' : 'un.',
           String(item.stock),
           String(item.minStock),
           money(item.stockCost),
@@ -200,7 +220,7 @@ function exportCsv() {
         <article class="metric-card">
           <div class="metric-top"><span>Custo vendido</span></div>
           <strong>{{ currency(summary.costOfGoodsSold) }}</strong><small
-            >{{ summary.unitsSold }} unidade(s) vendida(s)</small
+            >{{ totalQuantityLabel(summary.unitsSold, summary.weightSold) }} vendida(s)</small
           >
         </article>
         <article class="metric-card">
@@ -253,7 +273,7 @@ function exportCsv() {
         <div>
           <h2>Vendas por produto</h2>
           <p class="muted">
-            {{ summary?.unitsSold ?? 0 }} unidade(s) vendida(s) ·
+            {{ totalQuantityLabel(summary?.unitsSold ?? 0, summary?.weightSold ?? 0) }} vendida(s) ·
             {{ summary?.salesCount ?? 0 }} venda(s)
           </p>
         </div>
@@ -274,7 +294,7 @@ function exportCsv() {
               <td>
                 <strong>{{ item.productName }}</strong>
               </td>
-              <td>{{ item.quantity }}</td>
+              <td>{{ quantityLabel(item.quantity, item.measureUnit) }}</td>
               <td>{{ currency(item.revenue) }}</td>
               <td>{{ currency(item.cost) }}</td>
               <td :class="item.profit >= 0 ? 'positive' : 'negative'">
@@ -381,8 +401,8 @@ function exportCsv() {
           <h2>Posição atual do estoque</h2>
           <p class="muted">
             {{ reports.stock.totals.products }} produto(s) ativo(s) ·
-            {{ reports.stock.totals.units }} unidade(s) · custo parado
-            {{ currency(reports.stock.totals.stockCost) }} ·
+            {{ totalQuantityLabel(reports.stock.totals.units, reports.stock.totals.weight) }} ·
+            custo parado {{ currency(reports.stock.totals.stockCost) }} ·
             {{ reports.stock.totals.belowMinimum }} para repor
           </p>
         </div>
@@ -403,8 +423,8 @@ function exportCsv() {
             <tr v-for="item in reports.stock.items" :key="item.productId">
               <td>{{ item.name }}</td>
               <td>{{ item.category }}</td>
-              <td>{{ item.stock }}</td>
-              <td>{{ item.minStock }}</td>
+              <td>{{ quantityLabel(item.stock, item.measureUnit) }}</td>
+              <td>{{ quantityLabel(item.minStock, item.measureUnit) }}</td>
               <td class="table-money">{{ currency(item.stockCost) }}</td>
               <td>
                 <span class="status" :class="{ inactive: item.belowMinimum }">{{

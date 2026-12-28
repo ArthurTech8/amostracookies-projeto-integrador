@@ -6,7 +6,18 @@ import { useConfectioneryStore } from '../stores/confectionery'
 import { useAuthStore } from '../stores/auth'
 import { useNotificationsStore } from '../stores/notifications'
 import { errorMessage } from '../services/http'
-import { currency, dateLabel, todayISO } from '../utils/format'
+import {
+  currency,
+  dateLabel,
+  isValidQuantity,
+  lineTotal,
+  priceLabel,
+  quantityLabel,
+  quantityStep,
+  roundQuantity,
+  saleItemLabel,
+  todayISO,
+} from '../utils/format'
 import type { Sale, SaleItem } from '../types'
 
 const store = useConfectioneryStore()
@@ -14,6 +25,9 @@ const auth = useAuthStore()
 const notifications = useNotificationsStore()
 const selectedId = ref('')
 const quantity = ref(1)
+const selectedUnit = computed(
+  () => store.products.find((item) => item.id === selectedId.value)?.measureUnit ?? 'unit',
+)
 const cart = ref<SaleItem[]>([])
 const form = reactive({ discount: 0, paymentMethod: 'pix', date: todayISO() })
 const error = ref('')
@@ -24,28 +38,35 @@ const deleting = ref(false)
 const canDelete = computed(() => auth.isAdmin)
 const sortedSales = computed(() => [...store.sales].sort((a, b) => b.date.localeCompare(a.date)))
 const subtotal = computed(() =>
-  cart.value.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
+  cart.value.reduce((sum, item) => sum + lineTotal(item.unitPrice, item.quantity), 0),
 )
 const total = computed(() => Math.max(0, subtotal.value - form.discount))
 const available = computed(() => store.activeProducts.filter((product) => product.stock > 0))
 function addItem() {
   error.value = ''
   const product = store.products.find((item) => item.id === selectedId.value)
-  if (!product || quantity.value < 1 || quantity.value > product.stock) {
+  if (
+    !product ||
+    !isValidQuantity(quantity.value, product.measureUnit) ||
+    quantity.value <= 0 ||
+    quantity.value > product.stock
+  ) {
     error.value = 'Confira o produto, a quantidade e o estoque disponível.'
     return
   }
   const existing = cart.value.find((item) => item.productId === product.id)
   if (existing) {
-    if (existing.quantity + quantity.value > product.stock) {
+    const newQuantity = roundQuantity(existing.quantity + quantity.value)
+    if (newQuantity > product.stock) {
       error.value = 'A quantidade no carrinho ultrapassa o estoque disponível.'
       return
     }
-    existing.quantity += quantity.value
+    existing.quantity = newQuantity
   } else {
     cart.value.push({
       productId: product.id,
       productName: product.name,
+      measureUnit: product.measureUnit,
       quantity: quantity.value,
       unitPrice: product.price,
       unitCost: product.cost,
@@ -110,11 +131,17 @@ async function confirmDelete() {
           >Produto<select v-model="selectedId">
             <option value="" disabled>Selecione um produto</option>
             <option v-for="product in available" :key="product.id" :value="product.id">
-              {{ product.name }} · {{ product.stock }} em estoque
+              {{ product.name }} · {{ quantityLabel(product.stock, product.measureUnit) }} em
+              estoque
             </option>
           </select></label
         ><label class="field qty-field"
-          >Qtd.<input v-model.number="quantity" type="number" min="1" step="1" /></label
+          >{{ selectedUnit === 'kg' ? 'Peso (kg)' : 'Qtd.'
+          }}<input
+            v-model.number="quantity"
+            type="number"
+            :min="quantityStep(selectedUnit)"
+            :step="quantityStep(selectedUnit)" /></label
         ><button class="small-btn add-cart" @click="addItem"><Plus :size="17" /> Adicionar</button>
       </div>
       <div v-if="!available.length" class="notice">
@@ -126,10 +153,11 @@ async function confirmDelete() {
         <div v-for="item in cart" :key="item.productId" class="cart-row">
           <div>
             <strong>{{ item.productName }}</strong><small
-              >{{ item.quantity }} × {{ currency(item.unitPrice) }}</small
+              >{{ quantityLabel(item.quantity, item.measureUnit) }} ×
+              {{ priceLabel(item.unitPrice, item.measureUnit) }}</small
             >
           </div>
-          <strong>{{ currency(item.quantity * item.unitPrice) }}</strong><button
+          <strong>{{ currency(lineTotal(item.unitPrice, item.quantity)) }}</strong><button
             class="icon-btn danger"
             @click="cart = cart.filter((i) => i.productId !== item.productId)"
           >
@@ -191,7 +219,7 @@ async function confirmDelete() {
       >
         <span>{{ product.name }}</span><strong
           :class="{ 'warning-text': product.stock <= product.minStock }"
-          >{{ product.stock }} un.</strong
+          >{{ quantityLabel(product.stock, product.measureUnit) }}</strong
         >
       </div>
       <p v-if="!store.activeProducts.length" class="muted">Cadastre produtos para começar.</p>
@@ -228,7 +256,9 @@ async function confirmDelete() {
         <tbody>
           <tr v-for="sale in sortedSales" :key="sale.id">
             <td>{{ dateLabel(sale.date) }}</td>
-            <td>{{ sale.items.map((i) => `${i.quantity}x ${i.productName}`).join(', ') }}</td>
+            <td>
+              {{ sale.items.map(saleItemLabel).join(', ') }}
+            </td>
             <td>{{ sale.paymentMethod }}</td>
             <td class="table-money">{{ currency(sale.total) }}</td>
             <td v-if="canDelete">

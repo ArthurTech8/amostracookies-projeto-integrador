@@ -8,8 +8,15 @@ import {
   ArrowUpRight,
   CakeSlice,
 } from 'lucide-vue-next'
-import type { Period } from '../types'
-import { currency, dateLabel, todayISO } from '../utils/format'
+import type { Period, SaleItem } from '../types'
+import {
+  currency,
+  dateLabel,
+  lineTotal,
+  quantityLabel,
+  roundQuantity,
+  todayISO,
+} from '../utils/format'
 import { useConfectioneryStore } from '../stores/confectionery'
 
 const store = useConfectioneryStore()
@@ -35,7 +42,8 @@ const filteredExpenses = computed(() =>
 const revenue = computed(() => filteredSales.value.reduce((sum, sale) => sum + sale.total, 0))
 const costOfSales = computed(() =>
   filteredSales.value.reduce(
-    (sum, sale) => sum + sale.items.reduce((sub, item) => sub + item.quantity * item.unitCost, 0),
+    (sum, sale) =>
+      sum + sale.items.reduce((sub, item) => sub + lineTotal(item.unitCost, item.quantity), 0),
     0,
   ),
 )
@@ -44,23 +52,29 @@ const expensesTotal = computed(() =>
 )
 const grossProfit = computed(() => revenue.value - costOfSales.value)
 const netProfit = computed(() => grossProfit.value - expensesTotal.value)
+const soldItems = computed(() => filteredSales.value.flatMap((sale) => sale.items))
 const soldUnits = computed(() =>
-  filteredSales.value.reduce(
-    (sum, sale) => sum + sale.items.reduce((sub, item) => sub + item.quantity, 0),
-    0,
+  soldItems.value.reduce((sum, item) => sum + (item.measureUnit === 'unit' ? item.quantity : 0), 0),
+)
+const soldWeight = computed(() =>
+  roundQuantity(
+    soldItems.value.reduce((sum, item) => sum + (item.measureUnit === 'kg' ? item.quantity : 0), 0),
   ),
 )
+/** Itens da venda: cada produto por peso conta como um item. */
+const itemCount = (items: SaleItem[]) =>
+  items.reduce((sum, item) => sum + (item.measureUnit === 'kg' ? 1 : item.quantity), 0)
 const recentSales = computed(() =>
   [...store.sales].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5),
 )
 const topProducts = computed(() => {
-  const map = new Map<string, number>()
-  filteredSales.value.forEach((sale) =>
-    sale.items.forEach((item) =>
-      map.set(item.productName, (map.get(item.productName) ?? 0) + item.quantity),
-    ),
-  )
-  return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)
+  const map = new Map<string, Pick<SaleItem, 'productName' | 'measureUnit' | 'quantity'>>()
+  soldItems.value.forEach(({ productName, measureUnit, quantity }) => {
+    const key = `${measureUnit}:${productName}`
+    const total = roundQuantity((map.get(key)?.quantity ?? 0) + quantity)
+    map.set(key, { productName, measureUnit, quantity: total })
+  })
+  return [...map.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 4)
 })
 const periodLabel = computed(() =>
   period.value === 'daily' ? 'Hoje' : period.value === 'weekly' ? 'Últimos 7 dias' : 'Este mês',
@@ -119,7 +133,11 @@ const periodLabel = computed(() =>
         <span>Unidades vendidas</span
         ><span class="metric-icon peach"><ShoppingBag :size="18" /></span>
       </div>
-      <strong>{{ soldUnits }}</strong><small>{{ filteredSales.length }} venda(s) no período</small>
+      <strong>{{ soldUnits }}</strong><small
+        ><template v-if="soldWeight > 0"
+          >+ {{ quantityLabel(soldWeight, 'kg') }} por peso · </template
+        >{{ filteredSales.length }} venda(s) no período</small
+      >
     </article>
   </div>
 
@@ -164,8 +182,14 @@ const periodLabel = computed(() =>
         <CakeSlice :size="20" class="pink-text" />
       </div>
       <div v-if="topProducts.length" class="top-list">
-        <div v-for="[name, qty] in topProducts" :key="name" class="top-row">
-          <span>{{ name }}</span><strong>{{ qty }} un.</strong>
+        <div
+          v-for="item in topProducts"
+          :key="`${item.measureUnit}:${item.productName}`"
+          class="top-row"
+        >
+          <span>{{ item.productName }}</span><strong>{{
+            quantityLabel(item.quantity, item.measureUnit)
+          }}</strong>
         </div>
       </div>
       <div v-else class="empty-state compact">
@@ -197,7 +221,7 @@ const periodLabel = computed(() =>
           <tbody>
             <tr v-for="sale in recentSales" :key="sale.id">
               <td>{{ dateLabel(sale.date) }}</td>
-              <td>{{ sale.items.reduce((s, i) => s + i.quantity, 0) }}</td>
+              <td>{{ itemCount(sale.items) }}</td>
               <td>{{ sale.paymentMethod }}</td>
               <td class="table-money">{{ currency(sale.total) }}</td>
             </tr>
@@ -218,7 +242,9 @@ const periodLabel = computed(() =>
       </div>
       <div v-if="store.lowStockProducts.length" class="stock-alerts">
         <div v-for="product in store.lowStockProducts" :key="product.id" class="stock-alert">
-          <span>{{ product.name }}</span><strong>{{ product.stock }} un.</strong>
+          <span>{{ product.name }}</span><strong>{{
+            quantityLabel(product.stock, product.measureUnit)
+          }}</strong>
         </div>
       </div>
       <div v-else class="empty-state compact">

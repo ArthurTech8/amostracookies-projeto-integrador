@@ -143,6 +143,13 @@ Cada usuário de uma empresa tem um perfil. As regras valem na API (`@Roles` + `
 
 Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e desativa ou reativa usuários. Ninguém pode rebaixar nem desativar o próprio usuário, e a empresa precisa ter sempre pelo menos um admin ativo. Um usuário desativado perde o acesso já na próxima requisição.
 
+**Produto por unidade ou por peso:**
+
+- `measureUnit` do produto é `unit` (padrão) ou `kg`. Com `kg`, `cost` e `price` são por kg, e `stock`, `minStock` e as quantidades de venda aceitam até 3 casas (gramas). Com `unit`, só números inteiros.
+- O valor de cada item da venda (preço × peso) é arredondado em centavos.
+- Depois da primeira venda, `measureUnit` não pode mais ser trocado (409).
+- A migration `AddMeasureUnitToProducts` deixa os produtos e as vendas existentes como `unit`. Siga as regras do passo 4.
+
 **Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
 
 - Todo produto tem código de barras (`barcode`) e simbologia (`barcodeType`: `ean13`, `ean8` ou `code128`). O código é único dentro da empresa; duas empresas podem usar o mesmo.

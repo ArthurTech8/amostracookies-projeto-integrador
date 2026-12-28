@@ -5,7 +5,7 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import { useConfectioneryStore } from '../stores/confectionery'
 import { useNotificationsStore } from '../stores/notifications'
 import { errorMessage } from '../services/http'
-import { currency } from '../utils/format'
+import { isValidQuantity, priceLabel, quantityLabel, quantityStep } from '../utils/format'
 import type { Product } from '../types'
 
 const store = useConfectioneryStore()
@@ -23,15 +23,21 @@ const filtered = computed(() =>
 
 async function replenish(product: Product) {
   const quantity = Number(stockInput.value[product.id])
-  if (!Number.isInteger(quantity) || quantity <= 0) {
-    notifications.error('Informe uma quantidade inteira maior que zero.')
+  if (!isValidQuantity(quantity, product.measureUnit) || quantity <= 0) {
+    notifications.error(
+      product.measureUnit === 'kg'
+        ? 'Informe um peso em kg maior que zero, com até 3 casas decimais.'
+        : 'Informe uma quantidade inteira maior que zero.',
+    )
     return
   }
   stockBusy.value[product.id] = true
   try {
     await store.addStock(product.id, quantity)
     stockInput.value[product.id] = ''
-    notifications.success(`${quantity} un. adicionada(s) ao estoque de ${product.name}.`)
+    notifications.success(
+      `Entrada de ${quantityLabel(quantity, product.measureUnit)} no estoque de ${product.name}.`,
+    )
   } catch (error) {
     notifications.error(errorMessage(error))
   } finally {
@@ -103,13 +109,15 @@ async function confirmDeactivate() {
               }}</small>
             </td>
             <td>{{ product.category }}</td>
-            <td>{{ currency(product.cost) }}</td>
-            <td>{{ currency(product.price) }}</td>
-            <td class="positive">{{ currency(product.price - product.cost) }}</td>
+            <td>{{ priceLabel(product.cost, product.measureUnit) }}</td>
+            <td>{{ priceLabel(product.price, product.measureUnit) }}</td>
+            <td class="positive">
+              {{ priceLabel(product.price - product.cost, product.measureUnit) }}
+            </td>
             <td>
-              <span class="stock-pill" :class="{ low: product.stock <= product.minStock }"
-                >{{ product.stock }} un.</span
-              >
+              <span class="stock-pill" :class="{ low: product.stock <= product.minStock }">{{
+                quantityLabel(product.stock, product.measureUnit)
+              }}</span>
             </td>
             <td>
               <span class="status" :class="{ inactive: !product.active }">{{
@@ -150,15 +158,17 @@ async function confirmDeactivate() {
     <div class="replenish-grid">
       <div v-for="product in store.activeProducts" :key="product.id" class="replenish-item">
         <div>
-          <strong>{{ product.name }}</strong><small>Estoque atual: {{ product.stock }} un.</small>
+          <strong>{{ product.name }}</strong><small
+            >Estoque atual: {{ quantityLabel(product.stock, product.measureUnit) }}</small
+          >
         </div>
         <div class="replenish-controls">
           <input
             v-model="stockInput[product.id]"
             type="number"
-            min="1"
-            step="1"
-            placeholder="Qtd."
+            :min="quantityStep(product.measureUnit)"
+            :step="quantityStep(product.measureUnit)"
+            :placeholder="product.measureUnit === 'kg' ? 'kg' : 'Qtd.'"
             :disabled="stockBusy[product.id]"
             @keyup.enter="replenish(product)"
           /><button class="small-btn" :disabled="stockBusy[product.id]" @click="replenish(product)">

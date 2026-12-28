@@ -1,7 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
-  IsInt,
+  IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -13,6 +13,8 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { toTrimmed } from '../../../common/validation/patterns';
+import { QUANTITY_DECIMALS } from '../../../common/utils/quantity';
+import { MeasureUnit } from '../entities/measure-unit.enum';
 import { IsBarcode } from './is-barcode.validator';
 
 /** Maior valor que cabe em `numeric(12,2)`. */
@@ -48,7 +50,12 @@ export class CreateProductDto {
   @MaxLength(500, { message: 'A descrição deve ter no máximo 500 caracteres.' })
   description?: string;
 
-  /** Custo unitário em reais, com até 2 casas decimais. */
+  /** `unit` (por unidade) ou `kg` (por peso). Padrão: `unit`. */
+  @IsOptional()
+  @IsEnum(MeasureUnit, { message: 'A unidade de venda deve ser unit ou kg.' })
+  measureUnit?: MeasureUnit;
+
+  /** Custo em reais por unidade ou por kg, com até 2 casas decimais. */
   @IsNumber(
     { maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false },
     { message: 'O custo deve ser um número com até 2 casas decimais.' },
@@ -57,7 +64,7 @@ export class CreateProductDto {
   @Max(MAX_MONEY, { message: 'O custo é maior que o permitido.' })
   cost!: number;
 
-  /** Preço de venda em reais, com até 2 casas decimais. */
+  /** Preço de venda em reais por unidade ou por kg, com até 2 casas decimais. */
   @IsNumber(
     { maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false },
     { message: 'O preço deve ser um número com até 2 casas decimais.' },
@@ -66,16 +73,22 @@ export class CreateProductDto {
   @Max(MAX_MONEY, { message: 'O preço é maior que o permitido.' })
   price!: number;
 
-  /** Estoque inicial em unidades. Padrão: 0. */
+  /** Estoque inicial: inteiro por unidade, ou em kg com até 3 casas. Padrão: 0. */
   @IsOptional()
-  @IsInt({ message: 'O estoque deve ser um número inteiro.' })
+  @IsNumber(
+    { maxDecimalPlaces: QUANTITY_DECIMALS, allowNaN: false, allowInfinity: false },
+    { message: 'O estoque deve ser um número com até 3 casas decimais.' },
+  )
   @Min(0, { message: 'O estoque não pode ser negativo.' })
   @Max(MAX_STOCK, { message: 'O estoque é maior que o permitido.' })
   stock?: number;
 
-  /** Alerta de estoque mínimo. Padrão: 0. */
+  /** Alerta de estoque mínimo, na mesma unidade do estoque. Padrão: 0. */
   @IsOptional()
-  @IsInt({ message: 'O estoque mínimo deve ser um número inteiro.' })
+  @IsNumber(
+    { maxDecimalPlaces: QUANTITY_DECIMALS, allowNaN: false, allowInfinity: false },
+    { message: 'O estoque mínimo deve ser um número com até 3 casas decimais.' },
+  )
   @Min(0, { message: 'O estoque mínimo não pode ser negativo.' })
   @Max(MAX_STOCK, { message: 'O estoque mínimo é maior que o permitido.' })
   minStock?: number;

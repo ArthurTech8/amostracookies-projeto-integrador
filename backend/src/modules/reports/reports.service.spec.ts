@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import type { FindManyOptions } from 'typeorm';
 import { ExpenseCategory } from '../expenses/entities/expense-category.enum';
 import { Expense } from '../expenses/entities/expense.entity';
+import { MeasureUnit } from '../products/entities/measure-unit.enum';
 import { Product } from '../products/entities/product.entity';
 import { PaymentMethod } from '../sales/entities/payment-method.enum';
 import { SaleItem } from '../sales/entities/sale-item.entity';
@@ -76,6 +77,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     companyId: COMPANY_ID,
     name: 'Cupcake',
     category: 'Cupcakes',
+    measureUnit: MeasureUnit.Unit,
     description: '',
     cost: 4.5,
     price: 8,
@@ -146,7 +148,7 @@ describe('ReportsService', () => {
       nextRows.sale = [
         { salesCount: '3', grossSales: '31.40', discounts: '1.10', revenue: '30.30' },
       ];
-      nextRows.item = [{ unitsSold: '7', costOfGoodsSold: '10.10' }];
+      nextRows.item = [{ unitsSold: '7', weightSold: '1.350', costOfGoodsSold: '10.10' }];
       nextRows.expense = [{ expenses: '5.05' }];
 
       const summary = await service.getSummary(COMPANY_ID, PERIOD);
@@ -155,6 +157,7 @@ describe('ReportsService', () => {
         ...PERIOD,
         salesCount: 3,
         unitsSold: 7,
+        weightSold: 1.35,
         grossSales: 31.4,
         discounts: 1.1,
         revenue: 30.3,
@@ -203,14 +206,16 @@ describe('ReportsService', () => {
       nextRows.item = [
         {
           productId: 'product-1',
-          productName: 'Cupcake',
-          quantity: '12',
+          productName: 'Bolo por kg',
+          measureUnit: MeasureUnit.Kg,
+          quantity: '12.500',
           revenue: '96.00',
           cost: '54.00',
         },
         {
           productId: 'product-2',
           productName: 'Brigadeiro',
+          measureUnit: MeasureUnit.Unit,
           quantity: '5',
           revenue: '12.50',
           cost: '4.35',
@@ -222,8 +227,9 @@ describe('ReportsService', () => {
       expect(rows).toEqual([
         {
           productId: 'product-1',
-          productName: 'Cupcake',
-          quantity: 12,
+          productName: 'Bolo por kg',
+          measureUnit: MeasureUnit.Kg,
+          quantity: 12.5,
           revenue: 96,
           cost: 54,
           profit: 42,
@@ -231,6 +237,7 @@ describe('ReportsService', () => {
         {
           productId: 'product-2',
           productName: 'Brigadeiro',
+          measureUnit: MeasureUnit.Unit,
           quantity: 5,
           revenue: 12.5,
           cost: 4.35,
@@ -295,6 +302,14 @@ describe('ReportsService', () => {
         makeProduct({ id: 'p1', name: 'Brigadeiro', cost: 0.35, stock: 3, minStock: 5 }),
         makeProduct({ id: 'p2', name: 'Cupcake', cost: 4.5, stock: 10, minStock: 10 }),
         makeProduct({ id: 'p3', name: 'Torta', cost: 30.1, stock: 2, minStock: 0 }),
+        makeProduct({
+          id: 'p4',
+          name: 'Bolo por kg',
+          measureUnit: MeasureUnit.Kg,
+          cost: 17,
+          stock: 1.35,
+          minStock: 1,
+        }),
       ]);
 
       const report = await service.getStock(COMPANY_ID);
@@ -306,8 +321,15 @@ describe('ReportsService', () => {
         ['Brigadeiro', 1.05, true],
         ['Cupcake', 45, true],
         ['Torta', 60.2, false],
+        ['Bolo por kg', 22.95, false],
       ]);
-      expect(report.totals).toEqual({ products: 3, units: 15, stockCost: 106.25, belowMinimum: 2 });
+      expect(report.totals).toEqual({
+        products: 4,
+        units: 15,
+        weight: 1.35,
+        stockCost: 129.2,
+        belowMinimum: 2,
+      });
     });
 
     it('devolve lista vazia e totais zerados sem produtos ativos', async () => {
@@ -315,7 +337,7 @@ describe('ReportsService', () => {
 
       expect(await service.getStock(COMPANY_ID)).toEqual({
         items: [],
-        totals: { products: 0, units: 0, stockCost: 0, belowMinimum: 0 },
+        totals: { products: 0, units: 0, weight: 0, stockCost: 0, belowMinimum: 0 },
       });
     });
   });

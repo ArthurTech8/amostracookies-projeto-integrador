@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { Between } from 'typeorm';
 import type { DeepPartial, EntityTarget, FindManyOptions, FindOneOptions } from 'typeorm';
+import { MeasureUnit } from '../products/entities/measure-unit.enum';
 import { Product } from '../products/entities/product.entity';
 import type { CreateSaleDto } from './dto/create-sale.dto';
 import { PaymentMethod } from './entities/payment-method.enum';
@@ -21,6 +22,7 @@ function makeProduct(overrides: Partial<Product> = {}): Product {
     companyId: COMPANY_ID,
     name: 'Cupcake',
     category: 'Cupcakes',
+    measureUnit: MeasureUnit.Unit,
     description: '',
     cost: 4.5,
     price: 8,
@@ -182,6 +184,34 @@ describe('SalesService', () => {
 
       expect(sale.subtotal).toBe(0.3);
       expect(sale.total).toBe(0.3);
+    });
+
+    it('vende por peso: cobra pelo kg, guarda a unidade e baixa as gramas do estoque', async () => {
+      manager.find.mockResolvedValue([
+        makeProduct({ measureUnit: MeasureUnit.Kg, cost: 17, price: 25, stock: 6 }),
+      ]);
+
+      const sale = await service.create(COMPANY_ID, USER_ID, {
+        ...dto,
+        items: [{ productId: 'product-1', quantity: 1.35 }],
+        discount: 0,
+      });
+
+      expect(sale.total).toBe(33.75);
+      expect(sale.items[0]).toMatchObject({ measureUnit: MeasureUnit.Kg, quantity: 1.35 });
+      expect(manager.decrement.mock.calls[0][3]).toBe(1.35);
+    });
+
+    it('recusa quantidade quebrada em produto vendido por unidade', async () => {
+      manager.find.mockResolvedValue([makeProduct()]);
+
+      await expect(
+        service.create(COMPANY_ID, USER_ID, {
+          ...dto,
+          items: [{ productId: 'product-1', quantity: 1.5 }],
+        }),
+      ).rejects.toThrow('A quantidade de Cupcake deve ser um número inteiro');
+      expect(manager.decrement).not.toHaveBeenCalled();
     });
 
     it('recusa estoque insuficiente sem baixar nada', async () => {
