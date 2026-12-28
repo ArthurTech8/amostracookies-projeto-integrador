@@ -7,9 +7,11 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { Between, type FindManyOptions } from 'typeorm';
 import { setupApp } from '../src/app.setup';
+import { businessToday } from '../src/common/utils/business-date';
 import { validateEnv } from '../src/config/env.validation';
 import { AuthModule } from '../src/modules/auth/auth.module';
 import { Company } from '../src/modules/companies/entities/company.entity';
+import { ExpenseItem } from '../src/modules/expenses/entities/expense-item.entity';
 import { Expense } from '../src/modules/expenses/entities/expense.entity';
 import { ExpensesModule } from '../src/modules/expenses/expenses.module';
 import { Product } from '../src/modules/products/entities/product.entity';
@@ -158,6 +160,8 @@ describe('Relatórios e filtro por período (e2e)', () => {
       .useValue(saleItems)
       .overrideProvider(getRepositoryToken(Expense))
       .useValue(expenses)
+      .overrideProvider(getRepositoryToken(ExpenseItem))
+      .useValue(fakeRepository())
       .overrideProvider(getRepositoryToken(Product))
       .useValue(products)
       .compile();
@@ -221,6 +225,7 @@ describe('Relatórios e filtro por período (e2e)', () => {
         companyId: empresaA.id,
         from: '2026-11-01',
         to: '2026-11-30',
+        ...(expenses.builders.includes(builder) && { today: businessToday() }),
       });
     }
   });

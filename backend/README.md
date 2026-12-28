@@ -139,9 +139,22 @@ Cada usuário de uma empresa tem um perfil. As regras valem na API (`@Roles` + `
 | Ver e cadastrar produtos, estoque, vendas e despesas | Sim | Sim |
 | Ver relatórios | Sim | Sim |
 | Excluir vendas e despesas | Sim | Não |
+| Editar despesas e usar **Lançar agora** | Sim | Não |
 | Gerenciar usuários (tela **Usuários**, `GET/POST /api/users`, `PATCH /api/users/:id`) | Sim | Não |
 
 Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e desativa ou reativa usuários. Ninguém pode rebaixar nem desativar o próprio usuário, e a empresa precisa ter sempre pelo menos um admin ativo. Um usuário desativado perde o acesso já na próxima requisição.
+
+**Despesas: itens, pacotes e agendamento:**
+
+- `GET` e `POST /api/expense-items` listam e cadastram ingredientes e embalagens (`name` e `baseUnit`: `g`, `ml` ou `un`). Nome que só muda em acento, maiúsculas ou espaços devolve 409.
+- Em `ingredients` e `packaging`, `POST /api/expenses` recebe `itemId`, `packageCount` (inteiro), `packageSize` (até 3 casas), `packageUnit` (`kg`, `g`, `l`, `ml` ou `un`, compatível com o item), `packagePrice` e `supplier` (opcional). A API calcula `amount` e grava o nome do item em `description`; se esses dois forem enviados, são ignorados.
+- Nas outras categorias, `description` e `amount` são obrigatórios, e enviar item ou pacote devolve 400.
+- A resposta traz também `item`, `totalQuantity`, `quantityUnit` e `unitCost` (custo por kg, L ou un, com até 4 casas). Eles são `null` sem item.
+- `status` é `scheduled` (data futura) ou `posted` (hoje ou passada), sempre pelo dia de São Paulo. Não é gravado: a despesa entra nos totais sozinha quando o dia chega. `GET /api/expenses` aceita `?status=`, junto ou não com `from` e `to`.
+- `POST /api/expenses/:id/post-now` ("Lançar agora") muda a data da agendada para hoje. Se já foi lançada, devolve 409.
+- `recurring` é só uma marcação; não gera repetições.
+- As agendadas ficam fora da Visão geral e de todos os totais de `/api/reports`.
+- A migration `AddItemsAndPackagesToExpenses` não muda as despesas existentes. Ingredientes e embalagens antigos continuam sem item e podem ser editados e salvos assim. Siga as regras do passo 4.
 
 **Produto por unidade ou por peso:**
 

@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type { FindManyOptions } from 'typeorm';
+import { businessToday } from '../../common/utils/business-date';
 import { ExpenseCategory } from '../expenses/entities/expense-category.enum';
 import { Expense } from '../expenses/entities/expense.entity';
 import { MeasureUnit } from '../products/entities/measure-unit.enum';
@@ -133,6 +134,17 @@ describe('ReportsService', () => {
   });
 
   /** Todas as consultas filtram pela empresa do token e pelo período. */
+  /** Além da empresa e do período, as despesas param em hoje: as agendadas ficam fora. */
+  function expectOnlyPostedExpenses(builder: FakeQueryBuilder): void {
+    const { conditions, params } = builder.filters();
+    expect(conditions).toEqual([
+      'expense.companyId = :companyId',
+      'expense.date BETWEEN :from AND :to',
+      'expense.date <= :today',
+    ]);
+    expect(params).toEqual({ companyId: COMPANY_ID, ...PERIOD, today: businessToday() });
+  }
+
   function expectCompanyAndPeriod(builder: FakeQueryBuilder, alias: string): void {
     const { conditions, params } = builder.filters();
     expect(conditions).toEqual([
@@ -169,7 +181,7 @@ describe('ReportsService', () => {
       });
       expectCompanyAndPeriod(builders.sale[0], 'sale');
       expectCompanyAndPeriod(builders.item[0], 'sale');
-      expectCompanyAndPeriod(builders.expense[0], 'expense');
+      expectOnlyPostedExpenses(builders.expense[0]);
       expect(builders.item[0].calls).toContainEqual({
         method: 'innerJoin',
         args: ['item.sale', 'sale'],
@@ -267,7 +279,7 @@ describe('ReportsService', () => {
         { category: ExpenseCategory.FixedBills, count: 3, total: 440 },
         { category: ExpenseCategory.Packaging, count: 1, total: 89.9 },
       ]);
-      expectCompanyAndPeriod(builders.expense[0], 'expense');
+      expectOnlyPostedExpenses(builders.expense[0]);
       expect(builders.expense[0].calls).toContainEqual({
         method: 'groupBy',
         args: ['expense.category'],

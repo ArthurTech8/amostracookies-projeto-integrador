@@ -37,7 +37,7 @@ const filteredSales = computed(() =>
   store.sales.filter((sale) => sale.date >= start.value && sale.date <= todayISO()),
 )
 const filteredExpenses = computed(() =>
-  store.expenses.filter((expense) => expense.date >= start.value && expense.date <= todayISO()),
+  store.expenses.filter((expense) => expense.status === 'posted' && expense.date >= start.value),
 )
 const revenue = computed(() => filteredSales.value.reduce((sum, sale) => sum + sale.total, 0))
 const costOfSales = computed(() =>
