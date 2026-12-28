@@ -9,7 +9,7 @@ Sistema web de gestão de confeitaria desenvolvido com **Vue 3 + TypeScript + Vi
 
 ## Como executar
 1. Extraia o ZIP em uma pasta.
-2. Abra a pasta `doce-gestao` no VS Code.
+2. Abra a pasta `frontend` no VS Code.
 3. Abra o terminal integrado: **Terminal > Novo Terminal**.
 4. Instale as dependências:
 
