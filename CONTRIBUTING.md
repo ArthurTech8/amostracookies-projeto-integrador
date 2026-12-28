@@ -20,7 +20,7 @@ O **Doce Gestão** é um SaaS de gestão para negócios do ramo alimentício (co
 ## 2. Estrutura do repositório
 
 ```
-doce-gestao/
+amostracookies-projeto-integrador/
 ├── backend/                 # API NestJS
 │   ├── src/
 │   │   ├── main.ts
