@@ -1,37 +1,42 @@
-# Doce Gestão
+# Doce Gestão: frontend
 
-Sistema web de gestão de confeitaria desenvolvido com **Vue 3 + TypeScript + Vite + Pinia**.
+Interface web do Doce Gestão, feita com **Vue 3 + TypeScript + Vite + Pinia + Vue Router**. Todos os dados vêm da API do backend (`backend/`), que grava no PostgreSQL. O navegador guarda apenas o token de sessão.
 
 ## Requisitos
+
 - Node.js LTS (Node 22.12 ou superior, exigido pelo Vitest)
-- Visual Studio Code
-- Internet na primeira instalação das dependências
+- A API rodando: siga o [README do backend](../backend/README.md) ou suba tudo com Docker pelo [README da raiz](../README.md)
 
 ## Como executar
-1. Extraia o ZIP em uma pasta.
-2. Abra a pasta `frontend` no VS Code.
-3. Abra o terminal integrado: **Terminal > Novo Terminal**.
-4. Instale as dependências:
+
+1. Com a API rodando em `http://localhost:3000/api`, abra um terminal na pasta `frontend`.
+2. Instale as dependências:
 
    ```bash
    npm install
    ```
 
-5. Inicie o projeto:
+3. Inicie o projeto:
 
    ```bash
    npm run dev
    ```
 
-6. Abra no navegador o endereço mostrado pelo Vite (normalmente `http://localhost:5173`).
+4. Abra no navegador o endereço mostrado pelo Vite (normalmente `http://localhost:5173`).
+5. Entre com o **código da empresa**, o **usuário** e a **senha** de um administrador ou colaborador.
+
+Se a API estiver em outro endereço, crie `frontend/.env` a partir de `frontend/.env.example` e ajuste `VITE_API_URL`.
 
 ## Gerar versão de produção
+
 ```bash
 npm run build
 ```
-Os arquivos finais serão gerados na pasta `dist`.
+
+Os arquivos finais serão gerados na pasta `dist`. No Docker, o container `doce-gestao-frontend` serve esses arquivos pelo Nginx e repassa `/api` para o backend.
 
 ## Testes
+
 Os testes usam o [Vitest](https://vitest.dev/) e ficam ao lado do código, com o sufixo `.spec.ts` (ex.: `src/utils/format.spec.ts`).
 
 ```bash
@@ -39,30 +44,32 @@ npm test            # roda todos os testes uma vez
 npm run test:watch  # roda de novo a cada alteração
 ```
 
+## Outros scripts
+
+```bash
+npm run lint          # ESLint
+npm run format        # aplica o Prettier em src/
+npm run format:check  # confere a formatação sem alterar
+```
+
 ## Funcionalidades
-- Dashboard com filtros diário, semanal e mensal.
-- Cadastro, edição, pesquisa e exclusão de produtos.
-- Custo, preço, margem bruta e alerta de estoque mínimo.
-- Entrada manual de estoque.
-- Cadastro e histórico de despesas fixas e variáveis.
-- Registro de vendas com carrinho, desconto e forma de pagamento.
-- Baixa automática do estoque ao registrar uma venda.
-- Exclusão de venda com devolução das unidades ao estoque.
-- Relatórios financeiros, vendas por produto, despesas e estoque.
-- Exportação de relatório em CSV.
-- Dados persistidos no LocalStorage do navegador.
 
-## Dados iniciais
-O sistema já inicia com:
-- Cupcake tradicional: custo de R$ 4,50 e preço de venda de R$ 8,00.
-- Internet: R$ 120,00.
-- Energia elétrica: R$ 230,00.
-- Água: R$ 90,00.
+- **Login** com código da empresa, usuário e senha, com aviso de espera quando a API bloqueia por muitas tentativas.
+- **Visão geral** com filtros diário, semanal e mensal: faturamento, resumo financeiro, produtos mais vendidos, vendas recentes e alerta de estoque.
+- **Produtos e estoque**: cadastro, edição, busca por nome, desativação (o produto sai das vendas e mantém o histórico), custo, preço, margem bruta, estoque mínimo e entrada de estoque.
+- **Vendas**: carrinho, desconto e forma de pagamento. A API baixa o estoque ao registrar a venda e devolve as unidades quando a venda é excluída.
+- **Despesas**: cadastro por categoria e histórico.
+- **Relatórios** por período (hoje, últimos 7 dias, este mês ou personalizado): financeiro, vendas por produto, despesas, formas de pagamento e estoque atual, com exportação em CSV.
+- **Usuários**: o administrador cadastra pessoas, troca nome, senha e perfil, escolhe as telas liberadas e desativa ou reativa usuários.
 
-O estoque inicial do cupcake é **zero**, pois a quantidade disponível não foi informada. Acesse **Produtos e estoque > Entrada de estoque** para informar a quantidade real antes de registrar vendas.
+## Perfis de acesso
 
-## Observações importantes
-- Esta versão é frontend, sem servidor ou banco de dados. Os dados ficam no navegador e no perfil de usuário utilizado.
-- Para não perder os dados, evite limpar os dados do site/navegador. Não há sincronização entre computadores.
-- O lucro líquido é estimado com base no custo cadastrado de cada produto vendido e nas despesas lançadas no período. Impostos, taxas de cartão, pró-labore e outros custos devem ser cadastrados como despesas quando aplicáveis.
-- As despesas iniciais são cadastradas com a data da primeira abertura do sistema. Para relatórios de meses anteriores, ajuste as datas dos lançamentos conforme necessário.
+- **Administrador**: acessa todas as telas, exclui vendas e despesas e gerencia os usuários da empresa.
+- **Colaborador**: acessa só as telas que o administrador liberou e não exclui vendas nem despesas.
+
+As regras valem na API; o frontend só esconde o que o perfil não pode usar. Os detalhes estão na seção "Perfis de acesso" do [README do backend](../backend/README.md).
+
+## Observações
+
+- O lucro líquido do relatório financeiro desconta o custo de cada produto no momento da venda e as despesas lançadas no período. Impostos, taxas de cartão, pró-labore e outros custos devem ser cadastrados como despesas quando aplicáveis.
+- Chamadas HTTP ficam em `src/services/` e o estado das telas nas stores Pinia (`src/stores/`). As regras de código estão no [CONTRIBUTING.md](../CONTRIBUTING.md).
