@@ -86,6 +86,23 @@ describe('Autenticação e isolamento por empresa (e2e)', () => {
         username: 'carla',
         role: UserRole.Staff,
       }),
+      // Usados só nos testes de limite por IP.
+      user({
+        id: 'aaaaaaaa-0000-4000-8000-000000000006',
+        companyId: empresaB.id,
+        company: empresaB,
+        name: 'Duda B',
+        username: 'duda',
+        role: UserRole.Staff,
+      }),
+      user({
+        id: 'aaaaaaaa-0000-4000-8000-000000000007',
+        companyId: empresaB.id,
+        company: empresaB,
+        name: 'Enzo B',
+        username: 'enzo',
+        role: UserRole.Staff,
+      }),
     ]);
 
     const moduleRef = await Test.createTestingModule({
@@ -238,5 +255,33 @@ describe('Autenticação e isolamento por empresa (e2e)', () => {
 
     // Outra conta da mesma empresa continua entrando.
     await login({ companySlug: 'empresa-b', username: 'ana', password: PASSWORD });
+  });
+
+  it('erros de um IP não bloqueiam a mesma conta em outro IP', async () => {
+    const loginFrom = (ip: string, password: string) =>
+      request(app.getHttpServer())
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', ip)
+        .send({ companySlug: 'empresa-b', username: 'duda', password });
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await loginFrom('203.0.113.1', 'senha-errada').expect(401);
+    }
+    await loginFrom('203.0.113.1', PASSWORD).expect(429);
+    await loginFrom('198.51.100.7', PASSWORD).expect(200);
+  });
+
+  it('IP inventado no X-Forwarded-For não escapa do bloqueio', async () => {
+    // O proxy acrescenta o IP real no fim da lista; o que vem antes foi enviado pelo cliente.
+    const loginWithForgedIp = (forgedIp: string, password: string) =>
+      request(app.getHttpServer())
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', `${forgedIp}, 10.0.0.50`)
+        .send({ companySlug: 'empresa-b', username: 'enzo', password });
+
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await loginWithForgedIp(`203.0.113.${attempt}`, 'senha-errada').expect(401);
+    }
+    await loginWithForgedIp('203.0.113.6', PASSWORD).expect(429);
   });
 });
