@@ -31,13 +31,14 @@ import { SalesService } from './sales.service';
 export class SalesController {
   constructor(private readonly salesService: SalesService) {}
 
-  /** Sem `from` e `to`, lista todas as vendas; com eles, só as do período (dois dias incluídos). */
+  /** Sem `from` e `to`, lista todas as vendas concluídas; com eles, só as do período (dois dias incluídos). */
   @Get()
   @Screens(UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
   findAll(@CurrentUser() user: AuthUser, @Query() period: OptionalPeriodQueryDto): Promise<Sale[]> {
     return this.salesService.findAll(requireCompanyId(user), period);
   }
 
+  /** Uma venda, em qualquer status. */
   @Get(':id')
   @Screens(UserScreen.Sales, UserScreen.Dashboard, UserScreen.Reports)
   findOne(@CurrentUser() user: AuthUser, @Param('id', ParseUuidPipe) id: string): Promise<Sale> {
@@ -51,7 +52,7 @@ export class SalesController {
     return this.salesService.create(requireCompanyId(user), user.userId, dto);
   }
 
-  /** Exclui a venda e devolve o estoque dos produtos. */
+  /** Exclui uma venda concluída e devolve o estoque dos produtos. Outros status devolvem 409. */
   @Delete(':id')
   @Screens(UserScreen.Sales)
   @Roles(UserRole.Admin)

@@ -7,6 +7,7 @@ import { MeasureUnit } from '../products/entities/measure-unit.enum';
 import { Product } from '../products/entities/product.entity';
 import { PaymentMethod } from '../sales/entities/payment-method.enum';
 import { SaleItem } from '../sales/entities/sale-item.entity';
+import { SaleStatus } from '../sales/entities/sale-status.enum';
 import { Sale } from '../sales/entities/sale.entity';
 import { ReportsService } from './reports.service';
 
@@ -132,14 +133,19 @@ describe('ReportsService', () => {
     service = moduleRef.get(ReportsService);
   });
 
-  /** Todas as consultas filtram pela empresa do token e pelo período. */
+  /** Todas as consultas filtram pela empresa do token e pelo período; as de venda, só concluídas. */
   function expectCompanyAndPeriod(builder: FakeQueryBuilder, alias: string): void {
     const { conditions, params } = builder.filters();
     expect(conditions).toEqual([
       `${alias}.companyId = :companyId`,
       `${alias}.date BETWEEN :from AND :to`,
+      ...(alias === 'sale' ? ['sale.status = :status'] : []),
     ]);
-    expect(params).toEqual({ companyId: COMPANY_ID, ...PERIOD });
+    expect(params).toEqual({
+      companyId: COMPANY_ID,
+      ...PERIOD,
+      ...(alias === 'sale' ? { status: SaleStatus.Completed } : {}),
+    });
   }
 
   describe('getSummary', () => {

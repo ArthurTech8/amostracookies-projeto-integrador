@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Between, DataSource, In, Repository } from 'typeorm';
 import type { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
@@ -8,6 +13,7 @@ import { Product } from '../products/entities/product.entity';
 import { requireValidQuantity } from '../products/measure-unit';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { SaleItem } from './entities/sale-item.entity';
+import { SaleStatus } from './entities/sale-status.enum';
 import { Sale } from './entities/sale.entity';
 
 const SALE_NOT_FOUND = 'Venda não encontrada.';
@@ -25,16 +31,21 @@ export class SalesService {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  /** Histórico de vendas, mais recentes primeiro. Com período, só as vendas entre `from` e `to`. */
+  /**
+   * Vendas concluídas, mais recentes primeiro. Com período, só as vendas entre `from` e `to`.
+   * Pendentes e canceladas ficam de fora: a Visão geral soma esta lista.
+   */
   findAll(companyId: string, period: OptionalPeriodQueryDto = {}): Promise<Sale[]> {
     const { from, to } = period;
+    const completed = { companyId, status: SaleStatus.Completed };
     return this.salesRepository.find({
-      where: from && to ? { companyId, date: Between(from, to) } : { companyId },
+      where: from && to ? { ...completed, date: Between(from, to) } : completed,
       relations: { items: true },
       order: { date: 'DESC', createdAt: 'DESC' },
     });
   }
 
+  /** Uma venda, em qualquer status. */
   async findOne(companyId: string, id: string): Promise<Sale> {
     // Venda de outra empresa é tratada como inexistente.
     const sale = await this.salesRepository.findOne({
@@ -94,6 +105,7 @@ export class SalesService {
         manager.create(Sale, {
           companyId,
           createdById: userId,
+          status: SaleStatus.Completed,
           date: dto.date,
           paymentMethod: dto.paymentMethod,
           subtotal: subtotalCents / 100,
@@ -105,7 +117,7 @@ export class SalesService {
     });
   }
 
-  /** Exclui a venda e devolve ao estoque as quantidades vendidas, na mesma transação. */
+  /** Exclui uma venda concluída e devolve ao estoque as quantidades vendidas, na mesma transação. */
   async remove(companyId: string, id: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // Trava a venda: duas exclusões simultâneas não devolvem o estoque duas vezes.
@@ -114,6 +126,10 @@ export class SalesService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!sale) throw new NotFoundException(SALE_NOT_FOUND);
+      // A cancelada já devolveu o estoque, e a pendente ainda pode ser paga.
+      if (sale.status !== SaleStatus.Completed) {
+        throw new ConflictException('Só é possível excluir uma venda concluída.');
+      }
 
       const items = await manager.find(SaleItem, { where: { saleId: sale.id } });
       for (const item of items) {

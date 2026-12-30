@@ -150,6 +150,13 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - Depois da primeira venda, `measureUnit` não pode mais ser trocado (409).
 - A migration `AddMeasureUnitToProducts` deixa os produtos e as vendas existentes como `unit`. Siga as regras do passo 4.
 
+**Status da venda:**
+
+- Toda venda tem `status`: `pending_payment` (aguardando pagamento), `completed` (concluída) ou `cancelled` (cancelada). Hoje a API só cria vendas `completed`; os outros dois são a base do Pix e do cancelamento.
+- `GET /api/sales` e os relatórios só consideram as concluídas. `GET /api/sales/:id` devolve a venda em qualquer status.
+- `DELETE /api/sales/:id` só exclui venda concluída (409 nas demais).
+- A migration `AddStatusToSales` deixa as vendas existentes como `completed`. Siga as regras do passo 4.
+
 **Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
 
 - Todo produto tem código de barras (`barcode`) e simbologia (`barcodeType`: `ean13`, `ean8` ou `code128`). O código é único dentro da empresa; duas empresas podem usar o mesmo.

@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { Between } from 'typeorm';
@@ -8,6 +8,7 @@ import { Product } from '../products/entities/product.entity';
 import type { CreateSaleDto } from './dto/create-sale.dto';
 import { PaymentMethod } from './entities/payment-method.enum';
 import { SaleItem } from './entities/sale-item.entity';
+import { SaleStatus } from './entities/sale-status.enum';
 import { Sale } from './entities/sale.entity';
 import { SalesService } from './sales.service';
 
@@ -38,6 +39,7 @@ function makeSale(overrides: Partial<Sale> = {}): Sale {
     id: 'sale-1',
     companyId: COMPANY_ID,
     createdById: USER_ID,
+    status: SaleStatus.Completed,
     date: '2026-11-23',
     paymentMethod: PaymentMethod.Pix,
     subtotal: 16,
@@ -105,13 +107,13 @@ describe('SalesService', () => {
   });
 
   describe('findAll / findOne', () => {
-    it('lista só as vendas da empresa do token, com os itens', async () => {
+    it('lista só as vendas concluídas da empresa do token, com os itens', async () => {
       repository.find.mockResolvedValue([makeSale()]);
 
       await service.findAll(COMPANY_ID);
 
       const options = repository.find.mock.calls[0][0];
-      expect(options.where).toEqual({ companyId: COMPANY_ID });
+      expect(options.where).toEqual({ companyId: COMPANY_ID, status: SaleStatus.Completed });
       expect(options.relations).toEqual({ items: true });
     });
 
@@ -122,6 +124,7 @@ describe('SalesService', () => {
 
       expect(repository.find.mock.calls[0][0].where).toEqual({
         companyId: COMPANY_ID,
+        status: SaleStatus.Completed,
         date: Between('2026-11-01', '2026-11-30'),
       });
     });
@@ -158,6 +161,7 @@ describe('SalesService', () => {
       expect(sale).toMatchObject({
         companyId: COMPANY_ID,
         createdById: USER_ID,
+        status: SaleStatus.Completed,
         subtotal: 16,
         discount: 1.5,
         total: 14.5,
@@ -296,6 +300,17 @@ describe('SalesService', () => {
       );
       expect(manager.delete).toHaveBeenCalledWith(Sale, { id: 'sale-1', companyId: COMPANY_ID });
     });
+
+    it.each([SaleStatus.PendingPayment, SaleStatus.Cancelled])(
+      'recusa excluir venda com status %s, sem mexer no estoque',
+      async (status) => {
+        manager.findOne.mockResolvedValue(makeSale({ status }));
+
+        await expect(service.remove(COMPANY_ID, 'sale-1')).rejects.toThrow(ConflictException);
+        expect(manager.increment).not.toHaveBeenCalled();
+        expect(manager.delete).not.toHaveBeenCalled();
+      },
+    );
 
     it('venda de outra empresa devolve 404 sem mexer no estoque', async () => {
       manager.findOne.mockResolvedValue(null);
