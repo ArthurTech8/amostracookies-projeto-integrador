@@ -157,6 +157,16 @@ Na tela **Usuários**, o admin cadastra pessoas, troca nome, senha e perfil e de
 - `DELETE /api/sales/:id` só exclui venda concluída (409 nas demais).
 - A migration `AddStatusToSales` deixa as vendas existentes como `completed`. Siga as regras do passo 4.
 
+**Pix com QR Code (Mercado Pago):**
+
+- Fica desligado até preencher no `.env` `MERCADO_PAGO_ACCESS_TOKEN` e `MERCADO_PAGO_COMPANY_SLUG` (o código da única empresa que recebe). Com `MERCADO_PAGO_MODE=test`, o padrão, use só o Access Token **de teste**: o Mercado Pago aprova o Pix sozinho e nada é cobrado.
+- `POST /api/payments/pix` recebe os dados da venda, sem `paymentMethod`. Cria a venda `pending_payment`, reserva o estoque e devolve o QR Code.
+- `GET /api/payments/pix/:saleId` devolve a situação: `pending`, `approved` ou `cancelled`. A venda só é concluída depois que a API consulta o Mercado Pago, no máximo a cada 15 segundos por cobrança.
+- `POST /api/payments/pix/:saleId/cancel` cancela e devolve o estoque. Se o cliente já pagou, a resposta é `approved`.
+- Sem pagamento em 10 minutos, a API cancela sozinha.
+- Venda paga por aqui não pode ser excluída (409). O estorno ainda é feito no painel do Mercado Pago.
+- A migration `CreatePayments` cria a tabela `payments`. Siga as regras do passo 4.
+
 **Código de barras dos produtos** (só na API por enquanto; as telas de etiqueta, cadastro por bipagem e caixa vêm depois):
 
 - Todo produto tem código de barras (`barcode`) e simbologia (`barcodeType`: `ean13`, `ean8` ou `code128`). O código é único dentro da empresa; duas empresas podem usar o mesmo.

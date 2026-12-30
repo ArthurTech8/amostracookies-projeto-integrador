@@ -6,6 +6,16 @@ const BCRYPT_COST_MIN = 4;
 const BCRYPT_COST_MAX = 15;
 const BCRYPT_COST_MIN_PRODUCTION = 10;
 
+/** Credenciais do Mercado Pago. Na v1, uma conta só, que recebe por uma empresa só. */
+export interface MercadoPagoEnv {
+  accessToken: string;
+  companySlug: string;
+  /** Em teste, a cobrança usa um comprador fictício e o Mercado Pago a aprova sozinho. */
+  testMode: boolean;
+  /** E-mail enviado como pagador, exigido pelo Mercado Pago. Só usado fora do modo de teste. */
+  payerEmail: string;
+}
+
 export interface Env {
   NODE_ENV: string;
   DATABASE_URL: string;
@@ -16,6 +26,8 @@ export interface Env {
   CORS_ORIGINS: string[];
   /** Custo do bcrypt (cada +1 dobra o tempo do hash). */
   BCRYPT_COST: number;
+  /** `null` deixa o Pix com QR Code desligado. */
+  MERCADO_PAGO: MercadoPagoEnv | null;
 }
 
 export class EnvValidationError extends Error {}
@@ -41,6 +53,33 @@ export function parseDurationToSeconds(value: string): number | null {
   const amount = Number(match[1]);
   const seconds = amount * DURATION_UNITS_IN_SECONDS[match[2]];
   return seconds > 0 ? seconds : null;
+}
+
+/** Sem o Access Token, o Pix com QR Code fica desligado. Com ele, as outras são conferidas. */
+function readMercadoPago(raw: Record<string, unknown>, errors: string[]): MercadoPagoEnv | null {
+  const accessToken = readString(raw, 'MERCADO_PAGO_ACCESS_TOKEN');
+  const companySlug = readString(raw, 'MERCADO_PAGO_COMPANY_SLUG');
+  if (!accessToken) return null;
+  if (!companySlug) {
+    errors.push('MERCADO_PAGO_COMPANY_SLUG é obrigatória com MERCADO_PAGO_ACCESS_TOKEN.');
+  }
+
+  const mode = readString(raw, 'MERCADO_PAGO_MODE') ?? 'test';
+  if (mode !== 'test' && mode !== 'production') {
+    errors.push('MERCADO_PAGO_MODE deve ser test ou production.');
+  }
+
+  const payerEmail = readString(raw, 'MERCADO_PAGO_PAYER_EMAIL') ?? '';
+  if (mode === 'production' && !payerEmail.includes('@')) {
+    errors.push('MERCADO_PAGO_PAYER_EMAIL deve ser um e-mail válido no modo production.');
+  }
+
+  return {
+    accessToken,
+    companySlug: companySlug ?? '',
+    testMode: mode === 'test',
+    payerEmail,
+  };
 }
 
 /** Valida as variáveis de ambiente e devolve a configuração já tipada. */
@@ -90,6 +129,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     errors.push(`BCRYPT_COST deve ser pelo menos ${BCRYPT_COST_MIN_PRODUCTION} em produção.`);
   }
 
+  const mercadoPago = readMercadoPago(raw, errors);
+
   if (errors.length > 0) {
     throw new EnvValidationError(`Configuração de ambiente inválida:\n- ${errors.join('\n- ')}`);
   }
@@ -103,5 +144,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     PORT: port,
     CORS_ORIGINS: corsOrigins,
     BCRYPT_COST: bcryptCost,
+    MERCADO_PAGO: mercadoPago,
   };
 }

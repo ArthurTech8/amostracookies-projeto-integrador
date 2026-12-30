@@ -2,7 +2,13 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { Between } from 'typeorm';
-import type { DeepPartial, EntityTarget, FindManyOptions, FindOneOptions } from 'typeorm';
+import type {
+  DeepPartial,
+  EntityManager,
+  EntityTarget,
+  FindManyOptions,
+  FindOneOptions,
+} from 'typeorm';
 import { MeasureUnit } from '../products/entities/measure-unit.enum';
 import { Product } from '../products/entities/product.entity';
 import type { CreateSaleDto } from './dto/create-sale.dto';
@@ -81,6 +87,8 @@ describe('SalesService', () => {
     decrement: jest.fn<Promise<unknown>, [EntityTarget<Product>, object, string, number]>(),
     increment: jest.fn<Promise<unknown>, [EntityTarget<Product>, object, string, number]>(),
     delete: jest.fn<Promise<unknown>, [EntityTarget<Sale>, object]>(),
+    update: jest.fn<Promise<unknown>, [EntityTarget<Sale>, object, object]>(),
+    existsBy: jest.fn<Promise<boolean>, [EntityTarget<unknown>, object]>(),
   };
 
   const dataSource = {
@@ -96,6 +104,7 @@ describe('SalesService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    manager.existsBy.mockResolvedValue(false);
     const moduleRef = await Test.createTestingModule({
       providers: [
         SalesService,
@@ -262,6 +271,20 @@ describe('SalesService', () => {
       expect(manager.decrement).not.toHaveBeenCalled();
     });
 
+    it('grava a venda pendente e chama onSaved na mesma transação', async () => {
+      manager.find.mockResolvedValue([makeProduct()]);
+      const onSaved = jest.fn().mockResolvedValue(undefined);
+
+      const sale = await service.create(COMPANY_ID, USER_ID, dto, {
+        status: SaleStatus.PendingPayment,
+        onSaved,
+      });
+
+      expect(sale.status).toBe(SaleStatus.PendingPayment);
+      expect(manager.decrement).toHaveBeenCalledTimes(1);
+      expect(onSaved).toHaveBeenCalledWith(manager, sale);
+    });
+
     it('usa desconto zero quando não for informado', async () => {
       manager.find.mockResolvedValue([makeProduct()]);
 
@@ -301,6 +324,15 @@ describe('SalesService', () => {
       expect(manager.delete).toHaveBeenCalledWith(Sale, { id: 'sale-1', companyId: COMPANY_ID });
     });
 
+    it('recusa excluir venda paga pelo Mercado Pago', async () => {
+      manager.findOne.mockResolvedValue(makeSale());
+      manager.existsBy.mockResolvedValue(true);
+
+      await expect(service.remove(COMPANY_ID, 'sale-1')).rejects.toThrow(ConflictException);
+      expect(manager.increment).not.toHaveBeenCalled();
+      expect(manager.delete).not.toHaveBeenCalled();
+    });
+
     it.each([SaleStatus.PendingPayment, SaleStatus.Cancelled])(
       'recusa excluir venda com status %s, sem mexer no estoque',
       async (status) => {
@@ -319,5 +351,40 @@ describe('SalesService', () => {
       expect(manager.increment).not.toHaveBeenCalled();
       expect(manager.delete).not.toHaveBeenCalled();
     });
+  });
+
+  describe('settlePending', () => {
+    const entityManager = manager as unknown as EntityManager;
+    const settle = (status: SaleStatus.Completed | SaleStatus.Cancelled) =>
+      service.settlePending(entityManager, COMPANY_ID, 'sale-1', status);
+
+    it('conclui a venda sem mexer no estoque', async () => {
+      manager.findOne.mockResolvedValue(makeSale({ status: SaleStatus.PendingPayment }));
+
+      expect(await settle(SaleStatus.Completed)).toBe(true);
+      expect(manager.findOne.mock.calls[0][1].lock).toEqual({ mode: 'pessimistic_write' });
+      expect(manager.update.mock.calls[0][2]).toEqual({ status: SaleStatus.Completed });
+      expect(manager.increment).not.toHaveBeenCalled();
+    });
+
+    it('cancela a venda e devolve o estoque', async () => {
+      manager.findOne.mockResolvedValue(makeSale({ status: SaleStatus.PendingPayment }));
+      manager.find.mockResolvedValue([makeItem()]);
+
+      expect(await settle(SaleStatus.Cancelled)).toBe(true);
+      expect(manager.update.mock.calls[0][2]).toEqual({ status: SaleStatus.Cancelled });
+      expect(manager.increment).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([SaleStatus.Completed, SaleStatus.Cancelled])(
+      'não muda uma venda que já está %s',
+      async (status) => {
+        manager.findOne.mockResolvedValue(makeSale({ status }));
+
+        expect(await settle(SaleStatus.Cancelled)).toBe(false);
+        expect(manager.update).not.toHaveBeenCalled();
+        expect(manager.increment).not.toHaveBeenCalled();
+      },
+    );
   });
 });

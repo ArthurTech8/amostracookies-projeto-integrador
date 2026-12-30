@@ -9,6 +9,7 @@ import { CompaniesModule } from './modules/companies/companies.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { HealthModule } from './modules/health/health.module';
 import { LabelsModule } from './modules/labels/labels.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { ProductsModule } from './modules/products/products.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { SalesModule } from './modules/sales/sales.module';
@@ -31,6 +32,7 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     ProductsModule,
     SalesModule,
+    PaymentsModule,
     ExpensesModule,
     ReportsModule,
     LabelsModule,

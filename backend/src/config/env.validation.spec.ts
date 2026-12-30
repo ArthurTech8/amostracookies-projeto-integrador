@@ -41,6 +41,48 @@ describe('validateEnv', () => {
   });
 });
 
+describe('validateEnv: Mercado Pago', () => {
+  const MP = {
+    ...VALID,
+    MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-teste',
+    MERCADO_PAGO_COMPANY_SLUG: 'doce-teste',
+  };
+
+  it('fica desligado sem o token, mesmo com as outras preenchidas', () => {
+    expect(validateEnv(VALID).MERCADO_PAGO).toBeNull();
+    expect(validateEnv({ ...MP, MERCADO_PAGO_ACCESS_TOKEN: '' }).MERCADO_PAGO).toBeNull();
+  });
+
+  it('usa o modo de teste por padrão', () => {
+    expect(validateEnv(MP).MERCADO_PAGO).toEqual({
+      accessToken: 'APP_USR-teste',
+      companySlug: 'doce-teste',
+      testMode: true,
+      payerEmail: '',
+    });
+  });
+
+  it('exige a empresa junto com o token', () => {
+    expect(() => validateEnv({ ...VALID, MERCADO_PAGO_ACCESS_TOKEN: 'x' })).toThrow(
+      'MERCADO_PAGO_COMPANY_SLUG é obrigatória',
+    );
+  });
+
+  it('recusa modo desconhecido e exige o e-mail do pagador em produção', () => {
+    expect(() => validateEnv({ ...MP, MERCADO_PAGO_MODE: 'prod' })).toThrow('MERCADO_PAGO_MODE');
+    expect(() => validateEnv({ ...MP, MERCADO_PAGO_MODE: 'production' })).toThrow(
+      'MERCADO_PAGO_PAYER_EMAIL',
+    );
+    expect(
+      validateEnv({
+        ...MP,
+        MERCADO_PAGO_MODE: 'production',
+        MERCADO_PAGO_PAYER_EMAIL: 'caixa@loja.com.br',
+      }).MERCADO_PAGO,
+    ).toMatchObject({ testMode: false, payerEmail: 'caixa@loja.com.br' });
+  });
+});
+
 describe('parseDurationToSeconds', () => {
   it.each([
     ['30m', 1800],

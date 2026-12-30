@@ -5,9 +5,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, In, Repository } from 'typeorm';
+import { Between, DataSource, type EntityManager, In, Repository } from 'typeorm';
 import type { OptionalPeriodQueryDto } from '../../common/dto/period-query.dto';
 import { lineTotalCents } from '../../common/utils/quantity';
+import { Payment } from '../payments/entities/payment.entity';
 import { MAX_MONEY } from '../products/dto/create-product.dto';
 import { Product } from '../products/entities/product.entity';
 import { requireValidQuantity } from '../products/measure-unit';
@@ -21,6 +22,13 @@ const SALE_NOT_FOUND = 'Venda não encontrada.';
 /** Converte reais em centavos inteiros, para somar sem erro de arredondamento. */
 function toCents(value: number): number {
   return Math.round(value * 100);
+}
+
+export interface CreateSaleOptions {
+  /** Padrão: concluída. */
+  status?: SaleStatus.Completed | SaleStatus.PendingPayment;
+  /** Roda na mesma transação, com a venda já gravada. Uma falha aqui desfaz a venda. */
+  onSaved?: (manager: EntityManager, sale: Sale) => Promise<void>;
 }
 
 /** Vendas da empresa do token. Toda consulta filtra por `companyId`. */
@@ -57,7 +65,12 @@ export class SalesService {
   }
 
   /** Registra a venda e baixa o estoque dos produtos na mesma transação. */
-  create(companyId: string, userId: string, dto: CreateSaleDto): Promise<Sale> {
+  create(
+    companyId: string,
+    userId: string,
+    dto: CreateSaleDto,
+    options: CreateSaleOptions = {},
+  ): Promise<Sale> {
     return this.dataSource.transaction(async (manager) => {
       const productIds = dto.items.map((item) => item.productId);
 
@@ -101,11 +114,11 @@ export class SalesService {
         await manager.decrement(Product, { id: item.productId, companyId }, 'stock', item.quantity);
       }
 
-      return manager.save(
+      const sale = await manager.save(
         manager.create(Sale, {
           companyId,
           createdById: userId,
-          status: SaleStatus.Completed,
+          status: options.status ?? SaleStatus.Completed,
           date: dto.date,
           paymentMethod: dto.paymentMethod,
           subtotal: subtotalCents / 100,
@@ -114,6 +127,8 @@ export class SalesService {
           items,
         }),
       );
+      await options.onSaved?.(manager, sale);
+      return sale;
     });
   }
 
@@ -130,13 +145,49 @@ export class SalesService {
       if (sale.status !== SaleStatus.Completed) {
         throw new ConflictException('Só é possível excluir uma venda concluída.');
       }
-
-      const items = await manager.find(SaleItem, { where: { saleId: sale.id } });
-      for (const item of items) {
-        await manager.increment(Product, { id: item.productId, companyId }, 'stock', item.quantity);
+      if (await manager.existsBy(Payment, { saleId: sale.id })) {
+        throw new ConflictException(
+          'Esta venda foi paga pelo Mercado Pago e não pode ser excluída por aqui.',
+        );
       }
+
+      await this.returnStock(manager, sale);
       // Os itens saem junto (ON DELETE CASCADE).
       await manager.delete(Sale, { id, companyId });
     });
+  }
+
+  /**
+   * Conclui ou cancela uma venda pendente, na transação de quem chama. Cancelar devolve o estoque.
+   * Devolve `false`, sem mudar nada, se a venda já não estiver pendente.
+   */
+  async settlePending(
+    manager: EntityManager,
+    companyId: string,
+    id: string,
+    status: SaleStatus.Completed | SaleStatus.Cancelled,
+  ): Promise<boolean> {
+    // A trava impede que duas confirmações, ou uma confirmação e um cancelamento, valham juntas.
+    const sale = await manager.findOne(Sale, {
+      where: { id, companyId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (sale?.status !== SaleStatus.PendingPayment) return false;
+
+    if (status === SaleStatus.Cancelled) await this.returnStock(manager, sale);
+    await manager.update(Sale, { id, companyId }, { status });
+    return true;
+  }
+
+  private async returnStock(manager: EntityManager, sale: Sale): Promise<void> {
+    const items = await manager.find(SaleItem, { where: { saleId: sale.id } });
+    for (const item of items) {
+      await manager.increment(
+        Product,
+        { id: item.productId, companyId: sale.companyId },
+        'stock',
+        item.quantity,
+      );
+    }
   }
 }
