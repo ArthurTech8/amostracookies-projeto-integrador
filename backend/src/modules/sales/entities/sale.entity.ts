@@ -15,6 +15,7 @@ import { Company } from '../../companies/entities/company.entity';
 import { User } from '../../users/entities/user.entity';
 import { PaymentMethod } from './payment-method.enum';
 import { SaleItem } from './sale-item.entity';
+import { SaleStatus } from './sale-status.enum';
 
 @Entity('sales')
 @Index('IDX_sales_company_date', ['companyId', 'date'])
@@ -38,6 +39,14 @@ export class Sale {
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'created_by', foreignKeyConstraintName: 'FK_sales_created_by' })
   createdBy?: User;
+
+  @Column({
+    type: 'enum',
+    enum: SaleStatus,
+    enumName: 'sale_status',
+    default: SaleStatus.Completed,
+  })
+  status!: SaleStatus;
 
   /** Data da venda, sem hora (`AAAA-MM-DD`). */
   @Column({ name: 'sale_date', type: 'date' })

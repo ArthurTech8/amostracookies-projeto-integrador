@@ -9,6 +9,7 @@ import { MeasureUnit } from '../products/entities/measure-unit.enum';
 import { Product } from '../products/entities/product.entity';
 import { PaymentMethod } from '../sales/entities/payment-method.enum';
 import { SaleItem } from '../sales/entities/sale-item.entity';
+import { SaleStatus } from '../sales/entities/sale-status.enum';
 import { Sale } from '../sales/entities/sale.entity';
 import type {
   ExpenseCategoryReportItemDto,
@@ -76,6 +77,7 @@ function toInteger(value: RawNumber): number {
 /**
  * Relatórios da empresa do token. Somente leitura: as somas são feitas no banco,
  * sempre filtradas por `companyId` e, quando há período, pela data da venda ou da despesa.
+ * De vendas, só as concluídas entram.
  */
 @Injectable()
 export class ReportsService {
@@ -98,6 +100,7 @@ export class ReportsService {
         .addSelect('COALESCE(SUM(sale.total), 0)', 'revenue')
         .where('sale.companyId = :companyId', { companyId })
         .andWhere('sale.date BETWEEN :from AND :to', { from, to })
+        .andWhere('sale.status = :status', { status: SaleStatus.Completed })
         .getRawOne<SalesTotalsRow>(),
       this.saleItemsRepository
         .createQueryBuilder('item')
@@ -113,6 +116,7 @@ export class ReportsService {
         .addSelect('COALESCE(SUM(ROUND(item.quantity * item.unitCost, 2)), 0)', 'costOfGoodsSold')
         .where('sale.companyId = :companyId', { companyId })
         .andWhere('sale.date BETWEEN :from AND :to', { from, to })
+        .andWhere('sale.status = :status', { status: SaleStatus.Completed })
         .getRawOne<ItemsTotalsRow>(),
       this.expensesRepository
         .createQueryBuilder('expense')
@@ -162,6 +166,7 @@ export class ReportsService {
       .addSelect('SUM(ROUND(item.quantity * item.unitCost, 2))', 'cost')
       .where('sale.companyId = :companyId', { companyId })
       .andWhere('sale.date BETWEEN :from AND :to', { from: period.from, to: period.to })
+      .andWhere('sale.status = :status', { status: SaleStatus.Completed })
       .groupBy('item.productId')
       .addGroupBy('product.name')
       .addGroupBy('item.measureUnit')
@@ -219,6 +224,7 @@ export class ReportsService {
       .addSelect('SUM(sale.total)', 'total')
       .where('sale.companyId = :companyId', { companyId })
       .andWhere('sale.date BETWEEN :from AND :to', { from: period.from, to: period.to })
+      .andWhere('sale.status = :status', { status: SaleStatus.Completed })
       .groupBy('sale.paymentMethod')
       .orderBy('SUM(sale.total)', 'DESC')
       .getRawMany<PaymentMethodRow>();

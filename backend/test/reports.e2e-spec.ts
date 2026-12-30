@@ -15,6 +15,7 @@ import { ExpensesModule } from '../src/modules/expenses/expenses.module';
 import { Product } from '../src/modules/products/entities/product.entity';
 import { ReportsModule } from '../src/modules/reports/reports.module';
 import { SaleItem } from '../src/modules/sales/entities/sale-item.entity';
+import { SaleStatus } from '../src/modules/sales/entities/sale-status.enum';
 import { Sale } from '../src/modules/sales/entities/sale.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.enum';
 import { User } from '../src/modules/users/entities/user.entity';
@@ -216,12 +217,12 @@ describe('Relatórios e filtro por período (e2e)', () => {
       .expect(200);
 
     expect(response.body).toMatchObject({ from: '2026-11-01', to: '2026-11-30', revenue: 0 });
-    for (const builder of [...sales.builders, ...saleItems.builders, ...expenses.builders]) {
-      expect(builder.params).toEqual({
-        companyId: empresaA.id,
-        from: '2026-11-01',
-        to: '2026-11-30',
-      });
+    const filters = { companyId: empresaA.id, from: '2026-11-01', to: '2026-11-30' };
+    for (const builder of [...sales.builders, ...saleItems.builders]) {
+      expect(builder.params).toEqual({ ...filters, status: SaleStatus.Completed });
+    }
+    for (const builder of expenses.builders) {
+      expect(builder.params).toEqual(filters);
     }
   });
 
